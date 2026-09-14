@@ -21,10 +21,12 @@ Aplicativo web pessoal para controle financeiro, contas a pagar, dívidas, proje
 - `scripts/build.mjs`: gera o artefato em `dist/`;
 - `.openai/hosting.json`: configuração do OpenAI Sites.
 
+Leia também [Arquitetura](docs/ARCHITECTURE.md) e [Guia de manutenção](docs/MAINTENANCE.md).
+
 ## Desenvolvimento
 
 ```bash
-node scripts/build.mjs
+npm run check
 ```
 
 O servidor espera `OPENAI_API_KEY` e, opcionalmente, `OPENAI_MODEL` no ambiente de execução. Nunca coloque uma chave real no repositório. Arquivos `.env` estão ignorados pelo Git.

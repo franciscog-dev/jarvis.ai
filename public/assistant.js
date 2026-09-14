@@ -40,6 +40,23 @@ function actionLabel(action,result,api){
   return 'Ação concluída.';
 }
 
+const COMPLETION_ASIDES=[
+  'Os números continuam sem opinião, uma qualidade bastante útil.',
+  'Organização concluída. O caos financeiro perdeu mais uma pequena batalha.',
+  'Tudo em ordem — uma ocorrência rara o bastante para ser apreciada.'
+];
+
+function completionReply(results,api,messageCount){
+  const successful=results.filter(item=>item.result.ok);
+  const failed=results.filter(item=>!item.result.ok);
+  let reply=successful.length?`Concluído. ${successful.map(item=>actionLabel(item.action,item.result,api)).join(' ')}`:'Não concluí a alteração.';
+  if(failed.length)reply+=` ${failed.map(item=>actionLabel(item.action,item.result,api)).join(' ')}`;
+  if(successful.length&&failed.length===0&&messageCount%4===0){
+    reply+=` ${COMPLETION_ASIDES[messageCount%COMPLETION_ASIDES.length]}`;
+  }
+  return reply;
+}
+
 function executeAction(next,action,api){
   const a=action.arguments||{};
   try{
@@ -103,7 +120,7 @@ function dueReminders(data,api){
 }
 
 function renderMessages(data){
-  if(!data.chat.length)return `<div class="jarvis-welcome"><div class="reactor-mini">J</div><h3>À disposição.</h3><p>Peça em linguagem normal. Eu posso lançar movimentações, parcelamentos, dívidas, limites, a Diária Shake e lembretes.</p><button class="chat-suggestion">Lance R$ 60 da Diária Shake de hoje como recebido</button><button class="chat-suggestion">Lembre-me de pagar a internet amanhã às 09:00</button></div>`;
+  if(!data.chat.length)return `<div class="jarvis-welcome"><div class="reactor-mini">J</div><h3>À disposição.</h3><p>Consultoria racional, ceticismo saudável e ações em linguagem normal. Posso lançar movimentações, parcelas, dívidas, limites, a Diária Shake e lembretes.</p><button class="chat-suggestion">Lance R$ 60 da Diária Shake de hoje como recebido</button><button class="chat-suggestion">Lembre-me de pagar a internet amanhã às 09:00</button></div>`;
   return data.chat.map(m=>`<div class="chat-row ${m.role}"><div class="chat-bubble">${esc(m.text).replace(/\n/g,'<br>')}<small>${formatStamp(m.at)}</small></div></div>`).join('')+(waiting?'<div class="chat-row assistant"><div class="chat-bubble typing"><i></i><i></i><i></i></div></div>':'');
 }
 
@@ -124,12 +141,9 @@ async function sendMessage(text,api){
     if(!response.ok)throw Error(payload.error||'O serviço de IA não respondeu.');
     next=structuredClone(api.getData());
     const results=(payload.actions||[]).map(action=>({action,result:executeAction(next,action,api)}));
-    const successful=results.filter(x=>x.result.ok);
-    const failed=results.filter(x=>!x.result.ok);
     let reply=payload.text||'';
     if(results.length){
-      reply=`Pronto. ${successful.map(x=>actionLabel(x.action,x.result,api)).join(' ')}`;
-      if(failed.length)reply+=` ${failed.map(x=>actionLabel(x.action,x.result,api)).join(' ')}`;
+      reply=completionReply(results,api,next.chat.length);
     }
     if(!reply)reply='Entendi, mas preciso de mais detalhes para concluir com segurança.';
     next.chat.push({id:uid(),role:'assistant',text:reply,at:new Date().toISOString()});
@@ -146,7 +160,7 @@ export function mountJarvisAssistant(api){
   const data=api.getData();
   const openCount=data.reminders.filter(r=>!r.done).length;
   const layer=document.createElement('div');layer.className='jarvis-layer';
-  layer.innerHTML=`<button class="jarvis-orb" aria-label="Conversar com Jarvis" aria-expanded="${panelOpen}"><span class="orb-rings"></span><span class="orb-core">J</span>${openCount?`<b>${openCount}</b>`:''}</button><section class="jarvis-panel ${panelOpen?'is-open':''}" aria-label="Assistente Jarvis"><header><div class="jarvis-status"><span class="reactor-mini">J</span><div><strong>Jarvis</strong><small><i></i> Online · secretário financeiro</small></div></div><button class="jarvis-close" aria-label="Fechar">×</button></header><nav class="jarvis-tabs"><button data-jarvis-tab="chat" class="${panelTab==='chat'?'active':''}">Conversa</button><button data-jarvis-tab="reminders" class="${panelTab==='reminders'?'active':''}">Lembretes ${openCount?`<span>${openCount}</span>`:''}</button></nav><div class="jarvis-body">${panelTab==='chat'?`<div class="chat-messages">${renderMessages(data)}</div>`:renderReminderList(data)}</div>${panelTab==='chat'?`<form class="chat-input"><textarea rows="1" maxlength="2000" placeholder="Mensagem para o Jarvis" aria-label="Mensagem" ${waiting?'disabled':''}></textarea><button aria-label="Enviar" ${waiting?'disabled':''}>➤</button></form>`:''}<p class="ai-note">A IA pode errar. Confira valores importantes. Dados enviados são limitados ao necessário para responder.</p></section>`;
+  layer.innerHTML=`<button class="jarvis-orb" aria-label="Conversar com Jarvis" aria-expanded="${panelOpen}"><span class="orb-rings"></span><span class="orb-core">J</span>${openCount?`<b>${openCount}</b>`:''}</button><section class="jarvis-panel ${panelOpen?'is-open':''}" aria-label="Assistente Jarvis"><header><div class="jarvis-status"><span class="reactor-mini">J</span><div><strong>Jarvis</strong><small><i></i> Online · consultor financeiro</small></div></div><button class="jarvis-close" aria-label="Fechar">×</button></header><nav class="jarvis-tabs"><button data-jarvis-tab="chat" class="${panelTab==='chat'?'active':''}">Conversa</button><button data-jarvis-tab="reminders" class="${panelTab==='reminders'?'active':''}">Lembretes ${openCount?`<span>${openCount}</span>`:''}</button></nav><div class="jarvis-body">${panelTab==='chat'?`<div class="chat-messages">${renderMessages(data)}</div>`:renderReminderList(data)}</div>${panelTab==='chat'?`<form class="chat-input"><textarea rows="1" maxlength="2000" placeholder="Mensagem para o Jarvis" aria-label="Mensagem" ${waiting?'disabled':''}></textarea><button aria-label="Enviar" ${waiting?'disabled':''}>➤</button></form>`:''}<p class="ai-note">A IA pode errar. Confira valores importantes. Dados enviados são limitados ao necessário para responder.</p></section>`;
   document.body.appendChild(layer);
   layer.querySelector('.jarvis-orb').onclick=()=>{panelOpen=!panelOpen;mountJarvisAssistant(api)};
   layer.querySelector('.jarvis-close').onclick=()=>{panelOpen=false;mountJarvisAssistant(api)};

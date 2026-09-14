@@ -1,4 +1,4 @@
-import {readFile,mkdir,rm,writeFile} from 'node:fs/promises';
+import {readFile,mkdir,rm,writeFile,copyFile} from 'node:fs/promises';
 import {join,relative,resolve} from 'node:path';
 import {readdirSync} from 'node:fs';
 
@@ -18,6 +18,7 @@ await mkdir(join(dist,'server'),{recursive:true});
 await mkdir(join(dist,'.openai'),{recursive:true});
 const worker=await readFile(join(root,'server','worker.js'),'utf8');
 await writeFile(join(dist,'server','index.js'),`const ASSETS=${JSON.stringify(assets)};\n${worker}`);
+await copyFile(join(root,'server','prompt.js'),join(dist,'server','prompt.js'));
 const hosting=JSON.parse(await readFile(join(root,'.openai','hosting.json'),'utf8'));
 delete hosting.static;
 await writeFile(join(dist,'.openai','hosting.json'),JSON.stringify(hosting,null,2)+'\n');
