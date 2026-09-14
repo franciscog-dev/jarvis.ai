@@ -8,6 +8,8 @@
     "check": "npm test && npm run build && node --check dist/server/index.js && node --check public/app.js"
   },
   "devDependencies": {
-    "@electric-sql/pglite": "0.5.8"
+    "@electric-sql/pglite": "0.5.8",
+    "@playwright/test": "1.63.0",
+    "@sparticuz/chromium": "153.0.0"
   }
 }

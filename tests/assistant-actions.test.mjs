@@ -29,3 +29,19 @@ test('exclusão com ID inexistente é recusada',()=>{
   const result=executeAction(state,{name:'delete_debt',arguments:{id:'desconhecido'}},api);
   assert.deepEqual(result,{ok:false,error:'dívida não encontrada'});
 });
+
+test('valores não finitos, datas impossíveis e parcelas fracionárias são recusados',()=>{
+  for(const patch of [{amount_reais:NaN},{amount_reais:Infinity},{date:'2026-02-31'},{schedule:'installment',count:2.5},{schedule:'installment',count:3,amount_reais:0.02}]){
+    const state=emptyState();
+    const result=executeAction(state,{name:'create_transaction',arguments:{type:'expense',title:'Teste',amount_reais:60,date:'2026-09-14',schedule:'once',...patch}},api);
+    assert.equal(result.ok,false);
+    assert.deepEqual(state,emptyState());
+  }
+});
+
+test('edição inválida não altera parcialmente o lançamento',()=>{
+  const state=emptyState();state.transactions.push({id:'item',title:'Original',amount:6000,date:'2026-09-14'});
+  const before=structuredClone(state);
+  const result=executeAction(state,{name:'update_transaction',arguments:{id:'item',title:'Alterado',amount_reais:-1}},api);
+  assert.equal(result.ok,false);assert.deepEqual(state,before);
+});

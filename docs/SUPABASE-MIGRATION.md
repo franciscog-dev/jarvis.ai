@@ -1,8 +1,8 @@
 # Migração multiusuário — estado da implementação
 
-Esta branch contém a fundação PostgreSQL testada. **Ainda não conecta a interface
+Esta branch contém a fundação PostgreSQL testada e o layout para celular. **Ainda não conecta a interface
 ao Supabase e não deve ser apresentada como uma versão multiusuário pronta.**
-O aplicativo publicado continua sendo a versão 8, com cofre local.
+O aplicativo continua usando o cofre local. O banco hospedado já está criado, mas login, importação e sincronização ainda não estão conectados à interface.
 
 ## Implementado
 
@@ -120,3 +120,40 @@ Referências oficiais:
 - https://supabase.com/docs/guides/database/functions
 - https://supabase.com/docs/guides/auth/passwords
 - https://docs.github.com/en/pages/getting-started-with-github-pages/github-pages-limits
+
+
+## Atualização de 14/09/2026
+
+Projeto Supabase criado na organização franciscog, região sa-east-1, plano cotado
+em US$ 0/mês: `slpsmklvdvibbtqbedxm`. As quatro migrações foram aplicadas.
+O teste transacional no banco hospedado confirmou que outro usuário não lê nem
+insere dados no espaço alheio. Os usuários e registros de teste foram revertidos.
+
+O ambiente hospedado possui concessões diretas padrão para anon em funções:
+a quarta migração revoga essas concessões explicitamente, além de PUBLIC.
+O teste local agora reproduz esse padrão. Permanecem alertas esperados do auditor
+para as três funções autenticadas SECURITY DEFINER (todas validam auth.uid e
+permissões) e informação de RLS sem política na tabela privada de idempotência,
+que intencionalmente nega acesso direto. Referências do auditor:
+https://supabase.com/docs/guides/database/database-linter?lint=0029_authenticated_security_definer_function_executable
+https://supabase.com/docs/guides/database/database-linter?lint=0008_rls_enabled_no_policy
+
+Layout mobile em public/mobile.css: cinco destinos na barra inferior, planejamento
+em Ajustes, controles de toque, formulários inferiores, áreas seguras, chat em tela
+cheia e tela de PIN compacta. O bloqueio remove também o chat da tela.
+
+
+## Revisão funcional e mobile
+
+Revisão local concluída com 18 testes de regras/SQL e 4 testes de navegador
+(celulares de 360, 390 e 430 px, fluxos de receita, parcelas, dívidas e lembretes,
+recarregamento, navegação e bloqueio). Foram inspecionados os temas claro e escuro.
+Ícones usam SVG compartilhado para evitar glyphs ausentes e o índice sem ícone
+que exibia undefined na aba Dívidas. Ajustados também dados opcionais vazios,
+validação de datas/valores da IA, rejeição atômica de ações inválidas, cancelamento
+da conversa em andamento ao bloquear, verificação periódica de lembretes,
+restauração da sessão após backup e conversão base64 sem limite de argumentos.
+
+A revisão não transforma o protótipo em uma versão multiusuário ativa: continuam
+pendentes login por e-mail, importação e sincronização na interface, além do
+executor autenticado da IA. Não há migração automática dos dados locais.

@@ -1,0 +1,130 @@
+/* Mobile workspace: touch targets, safe areas, concise navigation and full-screen chat. */
+button,a,input,select,textarea {touch-action:manipulation}
+.mobile-more {display:none}
+@media(max-width:760px) {
+  html {scroll-padding-bottom:100px}
+  body {min-width:320px}
+  main {margin:0; padding:16px 16px calc(110px + env(safe-area-inset-bottom))}
+  main, #content, .card, .itemmain {min-width:0}
+  main .brand {display:flex}
+  aside {width:100%;padding:6px 8px calc(6px + env(safe-area-inset-bottom));z-index:20}
+  aside>nav {display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:2px}
+  aside>nav button {min-height:54px;padding:7px 2px;font-size:12px;gap:5px;white-space:nowrap;border-radius:10px}
+  aside>nav button span:first-child {font-size:20px;line-height:1}
+  aside>nav button[data-view="budgets"] {display:none}
+  aside>nav button.active {box-shadow:inset 0 2px var(--gold)}
+  .mobile-more {display:block;width:100%;text-align:left;min-height:48px;margin-bottom:12px}
+  .topbar {padding-bottom:12px}
+  .topactions {gap:3px}
+  .topactions>button {min-width:44px;min-height:44px;padding:8px}
+  .topactions .theme-toggle span {display:none}
+  .topactions #lock {font-size:0}
+  .topactions #lock::after {content:none}
+  .mobilebrand {font-size:19px;gap:7px;letter-spacing:1px}
+  .heading {margin:20px 0 16px;gap:10px;align-items:center}
+  .heading h1 {font-size:24px;line-height:1.2}
+  .heading p {font-size:14px;line-height:1.5;max-width:240px;margin-top:5px}
+  .heading .primary {flex-shrink:0;min-height:46px;padding:11px 13px}
+  .heading #new span {font-size:0}
+  .heading #new span::after {content:'Lançar';font-size:15px}
+  .month {width:100%;justify-content:space-between;gap:8px;background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:0 4px}
+  .month button {width:44px;height:44px}
+  .heading+.row>small {display:none}
+  .overview {grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px;margin-top:16px}
+  .overview .balance {grid-column:1/-1}
+  .overview .card {padding:16px;overflow-wrap:anywhere}
+  .overview .amount {font-size:clamp(20px,5.5vw,28px);margin:14px 0 9px}
+  .overview .balance .amount {font-size:clamp(30px,8vw,40px)}
+  .cardlabel {font-size:14px;gap:6px;flex-wrap:wrap}
+  .roundicon {width:24px;height:24px}
+  .subline {font-size:13px;padding-top:10px}
+  .card {padding:16px;border-radius:14px}
+  .month-card {margin-top:16px;padding:16px 12px}
+  .chart-heading {gap:14px;margin-bottom:14px}
+  .chart-heading>div,.chart-controls {width:100%}
+  .chart-controls {display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px}
+  .chart-controls #chartView {grid-column:1/-1}
+  .chart-controls select {width:100%;min-height:44px;font-size:14px;padding:8px}
+  .segmented {min-width:0;align-items:stretch}
+  .segmented button {min-height:38px;padding:5px 7px;flex:1;font-size:13px}
+  .chart-legend {gap:10px 18px;font-size:14px}
+  .chart-legend small {display:none}
+  .month-svg {min-width:0;width:100%;min-height:150px;margin-top:10px}
+  .chart-axis {font-size:36px}
+  .month-svg>text.chart-axis:first-of-type {display:none}
+  .chart-scroll {overflow:hidden}
+  .day-detail {display:grid;gap:8px;font-size:14px}
+  .day-selector {font-size:14px}
+  input[type=range] {min-height:44px;padding:0}
+  .chart-note {font-size:13px;line-height:1.5}
+  .table-scroll {overflow:auto}
+  .notice {padding:14px;align-items:flex-start;font-size:14px;margin:16px 0}
+  .insight-label {padding-right:10px}
+  .columns {gap:16px;grid-template-columns:1fr}
+  .listitem {display:grid;grid-template-columns:32px minmax(0,1fr) auto;gap:10px;padding:15px 0;align-items:start}
+  .itemicon {width:32px;height:32px;font-size:16px}
+  .itemmain strong {font-size:15px;line-height:1.4}
+  .itemmain small {font-size:13px;line-height:1.5}
+  .itemright {font-size:14px;max-width:130px;overflow-wrap:anywhere}
+  .badge {font-size:12px}
+  .listitem .mini {grid-row:2;min-height:40px;margin:0;padding:8px 12px;justify-self:end}
+  .listitem .mini[data-edit] {grid-column:2}
+  .listitem .mini[data-pay] {grid-column:3}
+  .filters {display:grid;grid-template-columns:1fr 1fr;gap:8px}
+  .filters input {grid-column:1/-1;width:100%;min-width:0}
+  input,select,textarea {font-size:16px;min-height:46px}
+  .primary,.secondary,.textbtn {min-height:44px}
+  .formactions {flex-wrap:wrap;gap:8px}
+  .formactions button {flex:1;min-height:46px}
+  dialog {position:fixed;margin:auto 0 0;inset:auto 0 0;width:100%;max-width:100%;max-height:92dvh;overflow:auto;border-radius:20px 20px 0 0;padding:22px 18px calc(20px + env(safe-area-inset-bottom));overscroll-behavior:contain}
+  dialog h2 {font-size:22px}
+  form .two {gap:10px}
+  .debt-summary {grid-template-columns:1fr}
+  .debt-grid {grid-template-columns:1fr}
+  .debt-actions {display:flex;gap:8px;flex-wrap:wrap}
+  .debt-actions button {flex:1}
+  .jarvis-layer {right:16px;bottom:calc(84px + env(safe-area-inset-bottom))}
+  .jarvis-orb {width:56px;height:56px}
+  .jarvis-panel {inset:0;width:100%;height:100dvh;border:0;border-radius:0;grid-template-rows:auto auto minmax(0,1fr) auto auto;padding-top:env(safe-area-inset-top);padding-bottom:env(safe-area-inset-bottom)}
+  .jarvis-panel.is-open {animation:none}
+  body:has(.jarvis-panel.is-open) {overflow:hidden}
+  .jarvis-panel>header {padding:12px 16px}
+  .jarvis-close {min-width:44px;min-height:44px}
+  .jarvis-tabs {display:flex;gap:0}
+  .jarvis-tabs button {flex:1;min-height:44px;font-size:15px;align-items:center;justify-content:center}
+  .jarvis-body {overflow:auto;overscroll-behavior:contain}
+  .chat-messages {padding:16px 12px}
+  .chat-bubble {font-size:16px;line-height:1.5;max-width:88%}
+  .chat-bubble small {font-size:12px}
+  .chat-input textarea {font-size:16px;min-width:0;min-height:46px}
+  .chat-input button {width:46px;height:46px}
+  .ai-note {font-size:12px;line-height:1.4;padding:0 14px 8px}
+  .jarvis-welcome {padding:26px 8px}
+  .jarvis-welcome p {font-size:15px}
+  .chat-suggestion {min-height:48px;font-size:14px;line-height:1.5}
+  .reminder-compose label,.reminder-item small {font-size:14px}
+  .reminder-item strong {font-size:16px}
+  .reminder-item button {min-width:44px;min-height:44px}
+  .reminder-list {height:auto}
+  #toast {bottom:calc(150px + env(safe-area-inset-bottom));width:max-content;max-width:calc(100% - 32px);line-height:1.5;z-index:60}
+  footer {display:block;font-size:12px;line-height:1.6}
+  footer span {display:block}
+  .lock-visual {min-height:112px;padding:18px 20px}
+  .hud-copy {margin-top:22px}
+  .hud-copy h2 {font-size:19px;max-width:230px}
+  .hud-copy .eyebrow {display:none}
+  .arc-stage {right:-40px;top:-65px;opacity:.4}
+  .lockcard {padding:22px 20px calc(24px + env(safe-area-inset-bottom))}
+  .lockcard .lock-top {margin-bottom:24px}
+  .lockcard p {font-size:15px}
+  .session-choice small {font-size:13px}
+  .lock-foot {font-size:12px}
+}
+@media(max-width:360px) {
+  main {padding-left:12px;padding-right:12px}
+  .overview .card {padding:12px}
+  .cardlabel .roundicon {display:none}
+  .heading p {max-width:180px}
+  .chart-controls {grid-template-columns:1fr}
+  .itemright {max-width:105px;font-size:13px}
+}

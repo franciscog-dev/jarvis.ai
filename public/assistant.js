@@ -1,12 +1,21 @@
+import {validDate, cents} from './validation.js';
 let panelOpen=false;
 let panelTab='chat';
 let waiting=false;
 const notified=new Set();
+let activeRequest=null;
+let generation=0;
+let reminderTimer=null;
+export function resetJarvisAssistant(){
+  generation++;
+  activeRequest?.abort();activeRequest=null;
+  clearInterval(reminderTimer);reminderTimer=null;
+  waiting=false;panelOpen=false;notified.clear();
+  document.querySelector('.jarvis-layer')?.remove();
+}
 
 const esc=value=>String(value??'').replace(/[&<>"']/g,char=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':'&quot;',"'":"&#39;"}[char]));
 const uid=()=>crypto.randomUUID();
-const cents=value=>Math.round(Number(value)*100);
-const validDate=value=>/^\d{4}-\d{2}-\d{2}$/.test(String(value||''));
 const formatStamp=stamp=>new Date(stamp).toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'});
 const reminderWhen=r=>new Date(`${r.date}T${r.time||'09:00'}:00`);
 
@@ -57,7 +66,7 @@ function completionReply(results,api,messageCount){
   return reply;
 }
 
-function executeAction(next,action,api){
+function executeActionUnsafe(next,action,api){
   const a=action.arguments||{};
   try{
     if(action.name==='create_transaction'){
@@ -109,6 +118,27 @@ function executeAction(next,action,api){
   }catch(error){return {ok:false,error:error.message};}
 }
 
+function executeAction(next,action,api){
+  const draft=structuredClone(next);
+  try{
+    const a=action.arguments||{};
+    if(a.count!==undefined&&(!Number.isInteger(a.count)||a.count<2||a.count>120))throw Error('Escolha entre 2 e 120 parcelas ou meses.');
+    if(a.owner!==undefined&&!['mine','wife','shared','other'].includes(a.owner))throw Error('Responsável inválido.');
+    if(a.urgency!==undefined&&!['low','medium','urgent'].includes(a.urgency))throw Error('Prioridade inválida.');
+    if(a.date!==undefined&&!validDate(a.date))throw Error('Data inválida.');
+    if(a.due_date&&!validDate(a.due_date))throw Error('Vencimento inválido.');
+    if(a.end_date&&(!validDate(a.end_date)||a.end_date<a.start_date))throw Error('Data final inválida.');
+    if(a.excluded_dates&&a.excluded_dates.some(d=>!validDate(d)))throw Error('Data excluída inválida.');
+    if(a.month!==undefined&&!/^\d{4}-(0[1-9]|1[0-2])$/.test(a.month))throw Error('Mês inválido.');
+    for(const name of ['confirmed','paid','enabled'])if(a[name]!==undefined&&typeof a[name]!=='boolean')throw Error('Situação inválida.');
+    if(a.title!==undefined&&(typeof a.title!=='string'||!a.title.trim()))throw Error('Informe uma descrição.');
+    if(a.schedule==='installment'&&cents(a.amount_reais)<(a.count||2))throw Error('Cada parcela precisa ter ao menos um centavo.');
+    const result=executeActionUnsafe(draft,action,api);
+    if(result.ok)Object.assign(next,draft);
+    return result;
+  }catch(error){return {ok:false,error:error.message};}
+}
+
 function dueReminders(data,api){
   const now=new Date();
   for(const reminder of data.reminders.filter(r=>!r.done&&reminderWhen(r)<=now)){
@@ -131,16 +161,22 @@ function renderReminderList(data){
 
 async function sendMessage(text,api){
   const clean=text.trim();if(!clean||waiting)return;
+  const requestGeneration=generation;
+  waiting=true;
+  activeRequest=new AbortController();
+  const signal=activeRequest.signal;
   let next=structuredClone(api.getData());
+  if(!next){waiting=false;return;}
   next.chat.push({id:uid(),role:'user',text:clean,at:new Date().toISOString()});
-  await api.persist(next);waiting=true;api.render();
   try{
+    await api.persist(next);api.render();
     const current=api.getData();
-    const response=await fetch('/api/chat',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({message:clean,history:current.chat.slice(-12).map(({role,text})=>({role,text})),context:compactContext(current,api)})});
-    const payload=await response.json();
+    const response=await fetch('/api/chat',{method:'POST',signal,headers:{'content-type':'application/json'},body:JSON.stringify({message:clean,history:current.chat.slice(-12).map(({role,text})=>({role,text})),context:compactContext(current,api)})});
+    const payload=await response.json().catch(()=>({error:'O serviço de IA está indisponível agora.'}));
     if(!response.ok)throw Error(payload.error||'O serviço de IA não respondeu.');
+    if(requestGeneration!==generation||!api.getData())return;
     next=structuredClone(api.getData());
-    const results=(payload.actions||[]).map(action=>({action,result:executeAction(next,action,api)}));
+    const results=(payload.actions||[]).map(action=>({action,result:action.name.startsWith('delete_')&&!window.confirm('Jarvis solicita uma exclusão'+(action.arguments?.scope==='series'?' de toda a série':'')+'. Confirmar?')?{ok:false,error:'Exclusão cancelada por você.'}:executeAction(next,action,api)}));
     let reply=payload.text||'';
     if(results.length){
       reply=completionReply(results,api,next.chat.length);
@@ -149,18 +185,22 @@ async function sendMessage(text,api){
     next.chat.push({id:uid(),role:'assistant',text:reply,at:new Date().toISOString()});
     await api.persist(next);
   }catch(error){
+    if(requestGeneration!==generation||!api.getData()||error.name==='AbortError')return;
     next=structuredClone(api.getData());
     next.chat.push({id:uid(),role:'assistant',text:`Não consegui concluir agora: ${error.message} Tente novamente em instantes.`,at:new Date().toISOString()});
     await api.persist(next);
-  }finally{waiting=false;api.render();}
+  }finally{if(requestGeneration===generation){waiting=false;activeRequest=null;api.render();}}
 }
 
 export function mountJarvisAssistant(api){
   document.querySelector('.jarvis-layer')?.remove();
   const data=api.getData();
+  if(!data)return;
+  clearInterval(reminderTimer);
+  reminderTimer=setInterval(()=>{const current=api.getData();if(current)dueReminders(current,api)},15000);
   const openCount=data.reminders.filter(r=>!r.done).length;
   const layer=document.createElement('div');layer.className='jarvis-layer';
-  layer.innerHTML=`<button class="jarvis-orb" aria-label="Conversar com Jarvis" aria-expanded="${panelOpen}"><span class="orb-rings"></span><span class="orb-core">J</span>${openCount?`<b>${openCount}</b>`:''}</button><section class="jarvis-panel ${panelOpen?'is-open':''}" aria-label="Assistente Jarvis"><header><div class="jarvis-status"><span class="reactor-mini">J</span><div><strong>Jarvis</strong><small><i></i> Online · consultor financeiro</small></div></div><button class="jarvis-close" aria-label="Fechar">×</button></header><nav class="jarvis-tabs"><button data-jarvis-tab="chat" class="${panelTab==='chat'?'active':''}">Conversa</button><button data-jarvis-tab="reminders" class="${panelTab==='reminders'?'active':''}">Lembretes ${openCount?`<span>${openCount}</span>`:''}</button></nav><div class="jarvis-body">${panelTab==='chat'?`<div class="chat-messages">${renderMessages(data)}</div>`:renderReminderList(data)}</div>${panelTab==='chat'?`<form class="chat-input"><textarea rows="1" maxlength="2000" placeholder="Mensagem para o Jarvis" aria-label="Mensagem" ${waiting?'disabled':''}></textarea><button aria-label="Enviar" ${waiting?'disabled':''}>➤</button></form>`:''}<p class="ai-note">A IA pode errar. Confira valores importantes. Dados enviados são limitados ao necessário para responder.</p></section>`;
+  layer.innerHTML=`<button class="jarvis-orb" aria-label="Conversar com Jarvis" aria-expanded="${panelOpen}"><span class="orb-rings"></span><span class="orb-core">J</span>${openCount?`<b>${openCount}</b>`:''}</button><section class="jarvis-panel ${panelOpen?'is-open':''}" aria-label="Assistente Jarvis"><header><div class="jarvis-status"><span class="reactor-mini">J</span><div><strong>Jarvis</strong><small>Seu assistente financeiro</small></div></div><button class="jarvis-close" aria-label="Fechar">×</button></header><nav class="jarvis-tabs"><button data-jarvis-tab="chat" class="${panelTab==='chat'?'active':''}">Conversa</button><button data-jarvis-tab="reminders" class="${panelTab==='reminders'?'active':''}">Lembretes ${openCount?`<span>${openCount}</span>`:''}</button></nav><div class="jarvis-body">${panelTab==='chat'?`<div class="chat-messages">${renderMessages(data)}</div>`:renderReminderList(data)}</div>${panelTab==='chat'?`<form class="chat-input"><textarea rows="1" maxlength="2000" placeholder="Mensagem para o Jarvis" aria-label="Mensagem" ${waiting?'disabled':''}></textarea><button aria-label="Enviar" ${waiting?'disabled':''}>➤</button></form>`:''}<p class="ai-note">A IA pode errar. Confira valores importantes. Dados enviados são limitados ao necessário para responder.</p></section>`;
   document.body.appendChild(layer);
   layer.querySelector('.jarvis-orb').onclick=()=>{panelOpen=!panelOpen;mountJarvisAssistant(api)};
   layer.querySelector('.jarvis-close').onclick=()=>{panelOpen=false;mountJarvisAssistant(api)};

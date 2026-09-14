@@ -30,6 +30,7 @@ before(async () => {
       $$ select nullif(current_setting('request.jwt.claim.sub', true), '')::uuid $$;
     grant usage on schema auth, public to authenticated, anon;
     grant execute on function auth.uid() to authenticated, anon;
+    alter default privileges in schema public grant execute on functions to anon;
   `);
   for (const user of [alice, bob, viewer, editor]) {
     await db.query('insert into auth.users values ($1, now())', [user]);
