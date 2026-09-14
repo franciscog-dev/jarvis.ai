@@ -34,3 +34,8 @@ O servidor espera `OPENAI_API_KEY` e, opcionalmente, `OPENAI_MODEL` no ambiente 
 ## Armazenamento atual
 
 Os dados financeiros ficam criptografados no navegador. O Supabase ainda não está conectado.
+# Migração Supabase
+
+A fundação multiusuário está em `supabase/migrations`, com testes PostgreSQL em
+`tests/database.test.mjs`. A interface atual ainda usa armazenamento local.
+Veja [o estado da migração e as etapas de ativação](docs/SUPABASE-MIGRATION.md).

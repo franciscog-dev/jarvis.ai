@@ -4,3 +4,6 @@
 .sites-runtime/
 node_modules/
 dist/
+.supabase/
+supabase/.temp/
+supabase/.branches/

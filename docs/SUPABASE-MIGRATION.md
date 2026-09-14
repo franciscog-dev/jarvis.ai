@@ -1,0 +1,122 @@
+# Migração multiusuário — estado da implementação
+
+Esta branch contém a fundação PostgreSQL testada. **Ainda não conecta a interface
+ao Supabase e não deve ser apresentada como uma versão multiusuário pronta.**
+O aplicativo publicado continua sendo a versão 8, com cofre local.
+
+## Implementado
+
+- Espaços financeiros (`households`) com proprietário, editor e leitor.
+- Perfis próprios, contas, categorias, recorrências e exceções, compras parceladas,
+  lançamentos, dívidas, limites e lembretes.
+- Conversas e mensagens privadas por autor, mesmo entre membros do mesmo espaço.
+- Auditoria automática de alterações financeiras, com autor e dados antes/depois.
+- Estrutura de registro de ações da IA, sem permissão de escrita pelo navegador.
+- RLS e permissões explícitas em todas as tabelas públicas.
+- Chaves estrangeiras compostas impedem cruzar contas, categorias ou responsáveis
+  de espaços diferentes, mesmo se um usuário descobrir um UUID válido.
+- `create_installment_plan`: operação atômica, idempotência por usuário/espaço,
+  centavos exatos e vencimentos ajustados ao último dia de meses menores.
+- `project_recurrence`: projeção semanal/mensal limitada a uma janela de até 367
+  dias, datas de início/fim, pausas e exceções, sem duplicação de ocorrências.
+- Configuração local com cadastro e acesso anônimo desativados.
+- Testes PostgreSQL em PGlite e verificação automática no GitHub Actions.
+
+## Contrato financeiro
+
+Valores são `bigint` em centavos e limitados ao intervalo seguro do JavaScript.
+Não usar `parseFloat` em entradas monetárias. O saldo deve ser calculado por conta
+a partir do saldo inicial e das transações; não duplicá-lo em uma coluna de cache.
+
+`due_on` é o vencimento previsto e `occurred_on` é o dia efetivo da movimentação.
+Uma transação confirmada exige `occurred_on`. Atraso é calculado a partir da data
+atual, do vencimento e do status; não existe um status persistido que envelheça.
+As datas passadas são permitidas. Lembretes usam `timestamptz` e guardam o fuso.
+
+O plano parcelado é criado exclusivamente pela função. Sua composição é
+imutável; cancelar uma parcela mantém o histórico, enquanto apagá-la é recusado.
+O cancelamento não deve ser interpretado como parcela paga. Total originalmente
+comprado, parcelas confirmadas, pendentes e canceladas devem aparecer separados.
+
+A projeção cria somente `forecast`, nunca `confirmed`. Reexecutar a projeção não
+altera ocorrências já existentes, incluindo as confirmadas. Alterar a regra ou
+adicionar uma exceção não reescreve previsões antigas: a futura interface deverá
+oferecer uma operação explícita de ajuste das ocorrências ainda não confirmadas.
+Para confirmar uma Diária Shake prevista, atualizar seu lançamento existente;
+não criar um lançamento manual adicional com o mesmo título.
+
+Contas de cartão estão modeladas, mas fechamento de fatura e transferências
+pareadas ainda precisam de um fluxo próprio. Não representar uma transferência
+como receita e despesa independentes, pois isso infla o gráfico de movimentações.
+
+Dados pessoais do protótipo não são sementes globais. Novos usuários começam sem
+auxílio, Diária Shake, dívidas, lançamentos ou contas fictícias. Responsáveis por
+dívidas são um participante real ou um nome informado; “esposa” não é um papel
+fixo do banco. Um leitor não pode escrever nem por chamada direta a uma função.
+
+## Como validar
+
+```sh
+npm ci
+npm run check
+```
+
+`tests/database.test.mjs` executa as migrações em um PostgreSQL WASM real (PGlite)
+e simula os papéis `anon`/`authenticated` e a função `auth.uid()` do Supabase.
+Ele não valida o serviço GoTrue, a API HTTP PostgREST, envio de e-mails, concorrência
+entre conexões independentes ou a configuração do projeto hospedado. Esses testes
+de integração continuam necessários antes de liberar usuários.
+
+As migrações são para um **projeto novo/vazio**. Se houver tabelas existentes,
+inspecionar o banco e gerar uma migração compatível antes de aplicar. Não executar
+reset em produção. A configuração TOML é local e não muda a conta hospedada.
+
+## Etapas restantes para ativação
+
+1. Conectar o Supabase e selecionar ou criar um projeto, conferindo organização,
+   região e plano sem assumir uma contratação paga.
+2. Inspecionar o banco, aplicar as migrações e repetir testes com usuários de teste
+   pela API real, inclusive revogação de sessão e isolamento entre famílias.
+3. Configurar Auth hospedado: e-mail/senha, confirmação, recuperação, cadastro
+   fechado, URLs reais de callback/reset e SMTP. Não enviar convites sem o pedido
+   explícito do usuário para os destinatários corretos.
+4. Migrar o frontend progressivamente para Vite/TypeScript, mantendo visual,
+   gráficos, formulários, temas e lembretes. Separar autenticação, repositórios e
+   estado por usuário/espaço. Não sincronizar todo o estado com uma substituição
+   de JSON que sobrescreva alterações feitas por outra pessoa.
+5. Implementar login, recuperação e sessão configurável com Supabase Auth. PIN
+   opcional é bloqueio local, não a identidade online. Sair deve limpar memória,
+   histórico visível e dados associados ao usuário anterior.
+6. Implementar importação explícita do backup criptografado: descriptografar no
+   navegador com PIN, mostrar prévia e totais, mapear IDs por tipo, importar em uma
+   transação idempotente e conferir contagens/centavos. Só considerar concluída
+   após verificação no servidor. Preservar o original e nunca enviar o PIN.
+7. Implementar Edge Function autenticada para o chat. Validar token no servidor,
+   carregar o contexto do banco sob RLS, validar argumentos e usar ferramentas
+   permitidas. Não reutilizar `/api/chat` atual como endpoint público multiusuário:
+   ele pressupõe a proteção privada da hospedagem Sites.
+8. Executar ações no servidor, com idempotência, auditoria, limites de uso e
+   confirmação ligada ao pedido exato para exclusões/alterações em massa. Persistir
+   o resultado real e só então entregar a resposta. O modelo não recebe SQL livre.
+   A chave OpenAI e qualquer chave de serviço ficam apenas em segredos do backend.
+9. Validar dois usuários reais, login/logout/reset, conflitos, importação, chat e
+   falhas de rede; publicar a versão integrada no host acordado.
+
+## Hospedagem: correção da recomendação inicial
+
+O código permanece no repositório privado `franciscog-dev/jarvis.ai`. Não foi
+criado um workflow Pages: a documentação do GitHub restringe Pages para SaaS
+comercial e desaconselha fluxos que enviam senhas. Isso é incompatível com a
+direção comercial e autenticada do Jarvis; a recomendação inicial de Pages
+precisa ser substituída antes da publicação multiusuário.
+
+O frontend será independente do host. A versão privada atual do Sites permanece
+disponível durante a migração. Escolher a hospedagem definitiva com o usuário,
+sem tornar o repositório público nem contratar um plano por suposição.
+
+Referências oficiais:
+
+- https://supabase.com/docs/guides/database/postgres/row-level-security
+- https://supabase.com/docs/guides/database/functions
+- https://supabase.com/docs/guides/auth/passwords
+- https://docs.github.com/en/pages/getting-started-with-github-pages/github-pages-limits
