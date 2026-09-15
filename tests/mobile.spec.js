@@ -5,7 +5,7 @@ for (const width of [360,390,430]) {
     await page.setViewportSize({width,height:844});
     const errors=[];
     page.on('pageerror',e=>errors.push(e.message));
-    await page.goto('http://127.0.0.1:5173');
+    await page.goto('http://127.0.0.1:5173/app');
     await page.locator('#useLocal').click();
     await page.locator('[name=pin]').fill('123456');
     await page.locator('[name=confirm]').fill('123456');
@@ -42,7 +42,7 @@ for (const width of [360,390,430]) {
 
 test('receita, parcelamento, dívida e lembrete permanecem após recarregar',async({page})=>{
   await page.setViewportSize({width:390,height:844});
-  await page.goto('http://127.0.0.1:5173');
+  await page.goto('http://127.0.0.1:5173/app');
     await page.locator('#useLocal').click();
   await page.locator('[name=pin]').fill('123456');await page.locator('[name=confirm]').fill('123456');
   await page.locator('.lock-submit').click();await expect(page.locator('main')).toBeVisible();
@@ -73,7 +73,7 @@ test('receita, parcelamento, dívida e lembrete permanecem após recarregar',asy
 
 test('estilos são selecionáveis, persistentes e cabem no celular nos dois temas',async({page})=>{
   await page.setViewportSize({width:390,height:844});
-  await page.goto('http://127.0.0.1:5173');
+  await page.goto('http://127.0.0.1:5173/app');
   await page.screenshot({path:'test-results/auth-mobile.png',fullPage:true});
   await page.locator('#useLocal').click();
   await page.locator('[name=pin]').fill('123456');await page.locator('[name=confirm]').fill('123456');await page.locator('.lock-submit').click();
@@ -101,7 +101,7 @@ test('conta carrega, salva na nuvem, avisa conflito e encerra a sessão',async({
   const user={id:'00000000-0000-4000-8000-000000000011',aud:'authenticated',role:'authenticated',email:'test@example.invalid',email_confirmed_at:new Date().toISOString(),app_metadata:{provider:'email'},user_metadata:{},created_at:new Date().toISOString()};
   const token=[{alg:'HS256',typ:'JWT'},{sub:user.id,exp:Math.floor(Date.now()/1000)+3600,aud:'authenticated'},'test'].map(x=>Buffer.from(JSON.stringify(x)).toString('base64url')).join('.');
   const session={access_token:token,refresh_token:'test-refresh',token_type:'bearer',expires_in:3600,user};
-  let payload={transactions:[],debts:[],reminders:[],chat:[],budgets:{},opening:0,settings:{dailyShake:{enabled:false,amount:6000,startDate:'2026-09-01',endDate:'',holidays:[]}}},revision=0,conflict=false;
+  let payload={transactions:[],debts:[],reminders:[],chat:[],budgets:{},opening:0,settings:{onboarding:{version:1},dailyShake:{enabled:false,amount:6000,startDate:'2026-09-01',endDate:'',holidays:[]}}},revision=0,conflict=false;
   await page.route('https://slpsmklvdvibbtqbedxm.supabase.co/**',async route=>{
     const path=new URL(route.request().url()).pathname;let body={},status=200;
     if(path.endsWith('/token'))body=session;
@@ -114,11 +114,11 @@ test('conta carrega, salva na nuvem, avisa conflito e encerra a sessão',async({
     }else if(path.endsWith('/logout')){status=204;body=null;}
     await route.fulfill({status,contentType:'application/json',body:body===null?'':JSON.stringify(body)});
   });
-  await page.setViewportSize({width:390,height:844});await page.goto('http://127.0.0.1:5173');
+  await page.setViewportSize({width:390,height:844});await page.goto('http://127.0.0.1:5173/app');
   await page.locator('[name=email]').fill(user.email);await page.locator('[name=password]').fill('test-password');await page.locator('#authForm button[type=submit]').click();
   await expect(page.locator('main')).toBeVisible();await expect(page.locator('.balance .amount')).toHaveText('R$ 0,00');
   const vault=await page.evaluate(async()=>{
-    const source={transactions:[],debts:[],reminders:[{id:crypto.randomUUID(),title:'Lembrete importado',date:'2026-09-20',time:'09:00',done:false}],chat:[],budgets:{},opening:0,settings:{dailyShake:{enabled:false,amount:6000,startDate:'2026-09-01',endDate:'',holidays:[]}}};
+    const source={transactions:[],debts:[],reminders:[{id:crypto.randomUUID(),title:'Lembrete importado',date:'2026-09-20',time:'09:00',done:false}],chat:[],budgets:{},opening:0,settings:{onboarding:{version:1},dailyShake:{enabled:false,amount:6000,startDate:'2026-09-01',endDate:'',holidays:[]}}};
     const salt=crypto.getRandomValues(new Uint8Array(16)),iv=crypto.getRandomValues(new Uint8Array(12));
     const raw=await crypto.subtle.importKey('raw',new TextEncoder().encode('123456'),'PBKDF2',false,['deriveKey']);
     const key=await crypto.subtle.deriveKey({name:'PBKDF2',salt,iterations:600000,hash:'SHA-256'},raw,{name:'AES-GCM',length:256},false,['encrypt']);
@@ -152,10 +152,10 @@ test('cadastro valida senha, confirma email e recuperação permite nova senha',
     if(path.endsWith('/signup')){signups++;body={user};}
     else if(path.endsWith('/verify'))body=session;
     else if(path.endsWith('/user')){body=user;if(route.request().method()==='PUT')updated=true;}
-    else if(path.endsWith('/open_personal_workspace'))body=[{revision:0,payload:{transactions:[],debts:[],reminders:[],chat:[],budgets:{},opening:0,settings:{dailyShake:{enabled:false,amount:6000,startDate:'2026-09-01',endDate:'',holidays:[]}}}}];
+    else if(path.endsWith('/open_personal_workspace'))body=[{revision:0,payload:{transactions:[],debts:[],reminders:[],chat:[],budgets:{},opening:0,settings:{onboarding:{version:1},dailyShake:{enabled:false,amount:6000,startDate:'2026-09-01',endDate:'',holidays:[]}}}}];
     await route.fulfill({contentType:'application/json',body:JSON.stringify(body)});
   });
-  await page.goto('http://127.0.0.1:5173');await page.locator('[data-auth=signup]').click();
+  await page.goto('http://127.0.0.1:5173/app');await page.locator('[data-auth=signup]').click();
   await page.locator('[name=email]').fill(user.email);await page.locator('[name=password]').fill('strong-test-password');await page.locator('[name=confirmation]').fill('different-password');await page.locator('#authForm button[type=submit]').click();
   await expect(page.locator('#authError')).toContainText('não coincidem');expect(signups).toBe(0);
   await page.locator('[name=confirmation]').fill('strong-test-password');await page.locator('#authForm button[type=submit]').click();
@@ -164,4 +164,35 @@ test('cadastro valida senha, confirma email e recuperação permite nova senha',
   await expect(page.locator('[name=token]')).toBeVisible();await page.locator('[name=token]').fill('https://slpsmklvdvibbtqbedxm.supabase.co/auth/v1/verify?type=recovery&token=test');await page.locator('#authForm button[type=submit]').click();
   await expect(page.locator('[name=confirmation]')).toBeVisible();await page.locator('[name=password]').fill('new-test-password');await page.locator('[name=confirmation]').fill('new-test-password');await page.locator('#authForm button[type=submit]').click();
   await expect(page.locator('main')).toBeVisible();expect(updated).toBe(true);
+});
+
+test('landing works on mobile: pricing toggle, demonstration and signup CTA',async({page})=>{
+ await page.emulateMedia({reducedMotion:'reduce'});
+ await page.setViewportSize({width:390,height:844});await page.goto('http://127.0.0.1:5173');
+ await expect(page.locator('h1')).toContainText('Seu dinheiro.');
+ expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+ await page.locator('[data-demo=income]').click();await expect(page.locator('#demoAnswer')).toContainText('R$ 60');
+ await page.locator('[data-period=year]').click();await expect(page.locator('#planGrid')).toContainText('R$ 299,00 cobrados uma vez por ano');
+ await page.screenshot({path:'test-results/landing-mobile.png',fullPage:true});
+ await page.locator('.plan.featured a').click();await expect(page.locator('#authForm')).toBeVisible();await expect(page.locator('[name=confirmation]')).toBeVisible();
+ await page.setViewportSize({width:1440,height:1000});await page.goto('http://127.0.0.1:5173');await page.screenshot({path:'test-results/landing-desktop.png',fullPage:true});
+});
+
+test('first login opens onboarding, saves preferences and skips it on subsequent login',async({page})=>{
+ const user={id:'00000000-0000-4000-8000-000000000099',aud:'authenticated',email:'onboard@example.invalid',email_confirmed_at:new Date().toISOString(),app_metadata:{},user_metadata:{},created_at:new Date().toISOString()};
+ const token=[{alg:'HS256'},{sub:user.id,exp:Math.floor(Date.now()/1000)+3600},'test'].map(x=>Buffer.from(JSON.stringify(x)).toString('base64url')).join('.');
+ const session={access_token:token,refresh_token:'test',token_type:'bearer',expires_in:3600,user};
+ let payload={transactions:[],debts:[],reminders:[],chat:[],budgets:{},opening:0,settings:{dailyShake:{enabled:false,amount:6000,startDate:'2026-09-01',endDate:'',holidays:[]}}},calls=0;
+ await page.route('https://slpsmklvdvibbtqbedxm.supabase.co/**',async route=>{
+  const path=new URL(route.request().url()).pathname;let body={};
+  if(path.endsWith('/token'))body=session;else if(path.endsWith('/user'))body=user;else if(path.endsWith('/open_personal_workspace'))body=[{revision:calls,payload}];
+  else if(path.endsWith('/complete_onboarding')){const args=route.request().postDataJSON();calls++;payload.settings.onboarding={version:1,name:args.display_name,goal:args.primary_goal};payload.opening=args.opening_cents||0;body=null;}
+  await route.fulfill({contentType:'application/json',body:JSON.stringify(body)});
+ });
+ await page.setViewportSize({width:390,height:844});await page.goto('http://127.0.0.1:5173/app');await page.locator('[name=email]').fill(user.email);await page.locator('[name=password]').fill('test-password');await page.locator('#authForm button[type=submit]').click();
+ await expect(page.locator('.onboarding')).toBeVisible();await page.locator('[name=name]').fill('Gabriel');await page.locator('[name=goal][value=forecast]').check();await page.locator('#onboardForm button[type=submit]').click();
+ await page.locator('[name=opening]').fill('1.250,50');await page.locator('#onboardForm button[type=submit]').click();
+ await page.locator('[name=theme][value=light]').check();await page.screenshot({path:'test-results/onboarding-mobile.png',fullPage:true});
+ await page.locator('#onboardForm button[type=submit]').click();await expect(page.locator('.balance .amount')).toHaveText('R$ 1.250,50');expect(calls).toBe(1);
+ await page.reload();await expect(page.locator('.balance .amount')).toHaveText('R$ 1.250,50');await expect(page.locator('.onboarding')).toHaveCount(0);expect(calls).toBe(1);
 });

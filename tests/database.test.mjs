@@ -23,6 +23,7 @@ before(async () => {
   // Test harness only: production auth.users/auth.uid are owned by Supabase.
   await db.exec(`
     create role anon nologin;
+    create role service_role nologin bypassrls;
     create role authenticated nologin;
     create schema auth;
     create table auth.users(id uuid primary key, email_confirmed_at timestamptz);
@@ -203,4 +204,28 @@ test('AI quota is enforced per authenticated user',async()=>{
   for(let i=0;i<30;i++)assert.equal((await asUser(alice,tx=>one(tx,'select public.consume_ai_request() as allowed'))).allowed,true);
   assert.equal((await asUser(alice,tx=>one(tx,'select public.consume_ai_request() as allowed'))).allowed,false);
   assert.equal((await asUser(bob,tx=>one(tx,'select public.consume_ai_request() as allowed'))).allowed,true);
+});
+
+test('onboarding is idempotent, preserves existing entries and starts only one trial',async()=>{
+  const setup=user=>asUser(user,tx=>tx.query("select public.complete_onboarding('Teste','organize',50000)"));
+  const before=await asUser(alice,tx=>one(tx,'select * from public.open_personal_workspace()'));
+  await setup(alice);
+  const first=await asUser(alice,tx=>one(tx,'select * from public.billing_accounts'));
+  assert.equal(first.status,'trialing');assert.equal(first.plan,'plus');
+  assert.equal(new Date(first.trial_ends_at)-new Date(first.trial_started_at),7*86400000);
+  await setup(alice);
+  const after=await asUser(alice,tx=>one(tx,'select * from public.open_personal_workspace()'));
+  assert.equal(after.payload.opening,before.payload.opening);
+  assert.equal(after.payload.settings.onboarding.version,1);
+  assert.deepEqual((await asUser(alice,tx=>one(tx,'select trial_ends_at from public.billing_accounts'))).trial_ends_at,first.trial_ends_at);
+  await assert.rejects(asUser(alice,tx=>tx.query("update public.billing_accounts set status='active'")),/permission denied/);
+  assert.equal((await asUser(bob,tx=>tx.query('select * from public.billing_accounts where user_id=$1',[alice]))).rows.length,0);
+});
+
+test('expired trials preserve read/export access but refuse edits and AI',async()=>{
+  await asUser(bob,tx=>tx.query("select public.complete_onboarding('Bob','forecast',0)"));
+  await db.query("update public.billing_accounts set trial_ends_at=now()-interval '1 day' where user_id=$1",[bob]);
+  const state=await asUser(bob,tx=>one(tx,'select * from public.open_personal_workspace()'));
+  await assert.rejects(asUser(bob,tx=>tx.query('select public.save_personal_workspace($1,$2)',[state.revision,state.payload])),/teste terminou/);
+  assert.equal((await asUser(bob,tx=>one(tx,'select public.consume_ai_request() as allowed'))).allowed,false);
 });

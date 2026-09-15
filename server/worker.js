@@ -1,3 +1,4 @@
+import {billing} from './billing.js';
 import {executeAction} from '../public/actions.js';
 import {validateWorkspace} from '../public/workspace-validation.js';
 import {signPlan,verifyPlan} from './approvals.js';
@@ -48,7 +49,7 @@ async function chat(request,env,auth){
   const length=Number(request.headers.get('content-length')||0);if(length>180000)return json({error:'Mensagem muito grande.'},413);
   let body;try{const raw=await request.text();if(raw.length>180000)return json({error:'Mensagem muito grande.'},413);body=JSON.parse(raw)}catch{return json({error:'Pedido inválido.'},400)}
   const message=String(body.message||'').trim();if(!message||message.length>2000)return json({error:'Escreva uma mensagem de até 2.000 caracteres.'},400);
-  if(!await rpc(auth,'consume_ai_request'))return json({error:'Limite de 30 pedidos por hora atingido. Tente novamente mais tarde.'},429);
+  if(!await rpc(auth,'consume_ai_request'))return json({error:'Seu limite de IA foi atingido ou seu acesso não está ativo. Confira seu plano em Ajustes.'},429);
   const [workspace]=await rpc(auth,'open_personal_workspace');
   if(!workspace)return json({error:'Seu espaço não está disponível.'},409);
   validateWorkspace(workspace.payload);
@@ -88,7 +89,7 @@ async function execute(request,env,auth){
 }
 
 function serve(pathname){
-  const clean=pathname==='/'?'/index.html':pathname;
+  const clean=pathname==='/'?'/landing.html':['/app','/app/'].includes(pathname)?'/index.html':pathname;
   const asset=ASSETS[clean]||(!pathname.includes('.')?ASSETS['/index.html']:null);
   if(!asset)return new Response('Não encontrado',{status:404});
   return new Response(Uint8Array.from(atob(asset.body),c=>c.charCodeAt(0)),{headers:{'content-type':asset.type,'cache-control':clean==='/index.html'?'no-cache':'no-cache','x-content-type-options':'nosniff','content-security-policy':"default-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; connect-src 'self' https://slpsmklvdvibbtqbedxm.supabase.co; script-src 'self'; base-uri 'none'"}});
@@ -96,6 +97,7 @@ function serve(pathname){
 
 export default {async fetch(request,env){
   const url=new URL(request.url);
+  if(url.pathname.startsWith('/api/billing/'))return billing(request,env);
   if(['/api/chat','/api/execute'].includes(url.pathname)){
     if(request.method!=='POST')return json({error:'Método não permitido.'},405);
     try{

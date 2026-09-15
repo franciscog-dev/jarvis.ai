@@ -1,3 +1,5 @@
+import {mountBilling} from './billing.js';
+import {needsOnboarding,mountOnboarding} from './onboarding.js';
 import {mountAppearance} from './appearance.js';
 import {startCloud,showAuth,isCloud,currentAccount,loadWorkspace,saveWorkspace,signOut,onAccountEnded,authHeaders} from './cloud.js';
 import {icon} from './icons.js';
@@ -97,6 +99,7 @@ bindSettings=bindSettingsV3;
 
 // The cloud account and the legacy PIN vault have separate lifecycles.
 async function enterCloud(payload){
+  if(needsOnboarding(payload)){resetJarvisAssistant();data=null;mountOnboarding(payload,enterCloud);return;}
   resetJarvisAssistant();sessionRemove();key=null;salt=null;
   data=normalizeData(payload);view='overview';hidden=false;keepUnlocked=true;
   render();resetTimer();
@@ -104,6 +107,7 @@ async function enterCloud(payload){
 onAccountEnded(()=>{resetJarvisAssistant();data=null;key=null;salt=null;clearTimeout(lockTimer);if(modal.open)modal.close();showAuth(enterCloud,startApp)});
 function bindCloudSettings(){
   const box=document.querySelector('.settings');
+  mountBilling(box,toast);
   box.querySelector('.security-settings')?.remove();
   for(const card of [...box.querySelectorAll('.card')]){
     if(['Uma cópia para guardar','Web agora, Android depois'].includes(card.querySelector('h2')?.textContent))card.remove();

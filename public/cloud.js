@@ -28,7 +28,7 @@ export async function saveWorkspace(payload){
   const userId=account?.id, revision=workspace?.revision;
   if(!userId||!Number.isInteger(revision))throw Error('Entre novamente para salvar.');
   const {data,error}=await supabase.rpc('save_personal_workspace',{expected_revision:revision,next_payload:payload});
-  if(error){if(error.code==='40001')throw Error('Há uma versão mais recente em outra aba ou dispositivo. Recarregue a página antes de editar.');throw Error('Não foi possível salvar na nuvem. Verifique a conexão e tente novamente.');}
+  if(error){if(error.code==='42501')throw Error('Seu acesso de edição não está ativo. Confira o plano em Ajustes. Seus dados continuam disponíveis para consulta e backup.');if(error.code==='40001')throw Error('Há uma versão mais recente em outra aba ou dispositivo. Recarregue a página antes de editar.');throw Error('Não foi possível salvar na nuvem. Verifique a conexão e tente novamente.');}
   if(account?.id!==userId)throw Error('A sessão foi encerrada.');
   workspace={...workspace,payload:structuredClone(payload),revision:data};
 }
@@ -38,6 +38,7 @@ export async function signOut(){
   workspace=null;account=null;changed();
 }
 export async function startCloud(onReady,showLocal){
+  const requestedMode=new URLSearchParams(location.search).get('auth')==='signup'?'signup':'login';
   supabase.auth.onAuthStateChange((event)=>{
     if(event==='PASSWORD_RECOVERY'){recovery=true;queueMicrotask(()=>showAuth(onReady,showLocal,'update'));}
     if(event==='SIGNED_OUT'){workspace=null;account=null;queueMicrotask(changed);}
@@ -49,7 +50,7 @@ export async function startCloud(onReady,showLocal){
   const callback=new URLSearchParams(location.hash.slice(1)||location.search.slice(1));
   const failed=callback.get('error_code')||callback.get('error');
   if(failed)history.replaceState(null,'',location.pathname);
-  showAuth(onReady,showLocal,'login','',failed?'O link expirou ou já foi utilizado. Se você já confirmou o e-mail, entre com sua senha. Para recuperar acesso, solicite um novo link.':'');
+  showAuth(onReady,showLocal,requestedMode,'',failed?'O link expirou ou já foi utilizado. Se você já confirmou o e-mail, entre com sua senha. Para recuperar acesso, solicite um novo link.':'');
 }
 const escape=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 function friendly(error){
