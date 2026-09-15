@@ -1,3 +1,27 @@
+# Atualização de 15/09 — confirmação e executor da IA
+
+A conta existente foi encontrada confirmada no Auth. A tela agora orienta entrar
+com senha após usar o link, e não engole erros do carregamento do espaço.
+O alvo de redirecionamento/SMTP ainda depende da configuração do dashboard;
+não foi possível observar o erro concreto exibido no dispositivo do usuário.
+
+O chat agora usa contexto lido no banco pelo servidor sob o JWT do usuário.
+A resposta da IA gera um plano assinado, vinculado ao usuário/revisão e válido por
+10 minutos. O servidor valida e executa as ações; uma falha recusa todo o lote.
+Exclusões, valores acima de R$10.000, séries acima de 12 meses e lotes maiores
+pedem confirmação do plano. A alteração e seu recibo persistem na mesma transação;
+repetir o mesmo plano recupera o recibo, sem executar novamente. Limite: 30 pedidos
+por hora por conta. Chave OpenAI permanece exclusivamente no Worker.
+
+`public/actions.js` contém regras puras usadas pelo servidor e pelos testes.
+O frontend não executa mais as ferramentas retornadas pela IA. Os recibos são
+isolados por usuário e representam idempotência de escrita; não são uma certificação
+independente da origem IA para consumidores externos do banco.
+
+Ainda pendentes: conversão da persistência de compatibilidade para o modelo
+normalizado, compartilhamento familiar e configuração/validação de e-mail real.
+O histórico abaixo descreve estados anteriores e não substitui esta atualização.
+
 # Beta com conta — atualização de 15/09/2026
 
 A interface agora oferece cadastro, login por senha, confirmação, recuperação,

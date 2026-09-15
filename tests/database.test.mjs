@@ -187,3 +187,20 @@ test('workspace audit never copies private chat into household history',async()=
   assert.ok(events.length>0);
   for(const event of events){assert.deepEqual(Object.keys(event.before_data),['revision']);assert.deepEqual(Object.keys(event.after_data),['revision']);}
 });
+
+test('AI commit is atomic and replay does not duplicate a saved operation',async()=>{
+  const before=await asUser(alice,tx=>one(tx,'select * from public.open_personal_workspace()'));
+  const operation=crypto.randomUUID(),next={...before.payload,opening:12000};
+  const commit=()=>asUser(alice,tx=>one(tx,'select public.commit_ai_operation($1,$2,$3,$4) as result',[operation,before.revision,next,{completed:true,text:'Saved'}]));
+  const first=await commit();assert.deepEqual(await commit(),first);
+  const after=await asUser(alice,tx=>one(tx,'select * from public.open_personal_workspace()'));
+  assert.equal(after.revision,before.revision+1);assert.equal(after.payload.opening,12000);
+  assert.equal((await asUser(bob,tx=>one(tx,'select public.get_ai_receipt($1) as receipt',[operation]))).receipt,null);
+  await assert.rejects(asUser(null,tx=>tx.query('select public.get_ai_receipt($1)',[operation]),'anon'),/permission denied/);
+});
+
+test('AI quota is enforced per authenticated user',async()=>{
+  for(let i=0;i<30;i++)assert.equal((await asUser(alice,tx=>one(tx,'select public.consume_ai_request() as allowed'))).allowed,true);
+  assert.equal((await asUser(alice,tx=>one(tx,'select public.consume_ai_request() as allowed'))).allowed,false);
+  assert.equal((await asUser(bob,tx=>one(tx,'select public.consume_ai_request() as allowed'))).allowed,true);
+});

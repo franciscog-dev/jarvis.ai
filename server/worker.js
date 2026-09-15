@@ -1,3 +1,7 @@
+import {executeAction} from '../public/actions.js';
+import {validateWorkspace} from '../public/workspace-validation.js';
+import {signPlan,verifyPlan} from './approvals.js';
+import {addMonths,financialContext,requiresConfirmation} from './finance.js';
 import {buildJarvisInstructions} from './prompt.js';
 
 const TOOLS=[
@@ -24,19 +28,32 @@ function outputText(response){
   return (response.output||[]).flatMap(item=>item.content||[]).filter(x=>x.type==='output_text').map(x=>x.text).join('\n').trim();
 }
 
-async function chat(request,env){
+const dbUrl='https://slpsmklvdvibbtqbedxm.supabase.co';
+const publicKey='sb_publishable_IAZEALct2itx9tvNvunYwQ_nbm62L6p';
+async function authenticate(request){
   const authorization=request.headers.get('authorization');
-  if(!authorization?.startsWith('Bearer '))return json({error:'Entre na sua conta para conversar com a IA.'},401);
-  let auth;
-  try{auth=await fetch('https://slpsmklvdvibbtqbedxm.supabase.co/auth/v1/user',{headers:{authorization,apikey:'sb_publishable_IAZEALct2itx9tvNvunYwQ_nbm62L6p'}})}catch{return json({error:'Não foi possível verificar sua sessão.'},503)}
-  if(!auth.ok)return json({error:'Sua sessão expirou. Entre novamente.'},401);
-
+  if(!authorization?.startsWith('Bearer '))return null;
+  const response=await fetch(dbUrl+'/auth/v1/user',{headers:{authorization,apikey:publicKey}});
+  if(!response.ok)return null;
+  const user=await response.json();return user.id&&user.email_confirmed_at?{user,authorization}:null;
+}
+async function rpc(auth,name,args={}){
+  const response=await fetch(dbUrl+'/rest/v1/rpc/'+name,{method:'POST',headers:{authorization:auth.authorization,apikey:publicKey,'content-type':'application/json'},body:JSON.stringify(args)});
+  const result=await response.json();
+  if(!response.ok){const error=Error(result.code==='40001'?'Seus dados mudaram. Atualize e envie o pedido novamente.':'Não foi possível salvar a operação. Tente novamente.');error.code=result.code;throw error;}
+  return result;
+}
+async function chat(request,env,auth){
   if(!env.OPENAI_API_KEY)return json({error:'A chave da IA ainda não está configurada no servidor.'},503);
   const length=Number(request.headers.get('content-length')||0);if(length>180000)return json({error:'Mensagem muito grande.'},413);
-  let body;try{body=await request.json()}catch{return json({error:'Pedido inválido.'},400)}
+  let body;try{const raw=await request.text();if(raw.length>180000)return json({error:'Mensagem muito grande.'},413);body=JSON.parse(raw)}catch{return json({error:'Pedido inválido.'},400)}
   const message=String(body.message||'').trim();if(!message||message.length>2000)return json({error:'Escreva uma mensagem de até 2.000 caracteres.'},400);
-  const history=Array.isArray(body.history)?body.history.slice(-12).filter(x=>['user','assistant'].includes(x.role)&&typeof x.text==='string').map(x=>({role:x.role,content:x.text.slice(0,2000)})):[];
-  const context=body.context&&typeof body.context==='object'?body.context:{};
+  if(!await rpc(auth,'consume_ai_request'))return json({error:'Limite de 30 pedidos por hora atingido. Tente novamente mais tarde.'},429);
+  const [workspace]=await rpc(auth,'open_personal_workspace');
+  if(!workspace)return json({error:'Seu espaço não está disponível.'},409);
+  validateWorkspace(workspace.payload);
+  const history=workspace.payload.chat.slice(-12).map(x=>({role:x.role,content:x.text.slice(0,2000)}));
+  const context=financialContext(workspace.payload);
   const instructions=buildJarvisInstructions(context);
   const input=[{role:'developer',content:instructions},...history.slice(0,-1),{role:'user',content:message}];
   let upstream;
@@ -44,7 +61,30 @@ async function chat(request,env){
   const response=await upstream.json().catch(()=>({}));
   if(!upstream.ok)return json({error:response.error?.message||'A OpenAI recusou a solicitação.'},upstream.status===429?429:502);
   const actions=(response.output||[]).filter(item=>item.type==='function_call').map(item=>{let args={};try{args=JSON.parse(item.arguments||'{}')}catch{}return {name:item.name,arguments:args}}).slice(0,20);
-  return json({text:outputText(response),actions});
+  const plan={id:crypto.randomUUID(),userId:auth.user.id,revision:workspace.revision,expires:Date.now()+600000,actions,text:outputText(response)};
+  return json({text:plan.text,actions,requiresConfirmation:requiresConfirmation(actions),approval:await signPlan(plan,env.OPENAI_API_KEY)});
+}
+
+async function execute(request,env,auth){
+  if(!env.OPENAI_API_KEY)return json({error:'IA indisponível.'},503);
+  let body,plan;
+  try{const raw=await request.text();if(raw.length>150000)return json({error:'Pedido muito grande.'},413);body=JSON.parse(raw);plan=await verifyPlan(body.approval,auth.user.id,env.OPENAI_API_KEY)}catch{return json({error:'Plano inválido ou expirado. Envie o pedido novamente.'},400)}
+  if(requiresConfirmation(plan.actions)&&body.confirmed!==true)return json({error:'Confirme este plano antes de executar.'},409);
+  const receipt=await rpc(auth,'get_ai_receipt',{operation_id:plan.id});
+  if(receipt)return json(receipt);
+  const [workspace]=await rpc(auth,'open_personal_workspace');
+  if(workspace.revision!==plan.revision)return json({error:'Seus dados mudaram. Atualize e envie o pedido novamente.'},409);
+  const next=structuredClone(workspace.payload),results=[];
+  for(const action of plan.actions){
+    const result=executeAction(next,action,{addMonths});
+    if(!result.ok)return json({error:'Nenhuma alteração foi salva: '+result.error},422);
+    results.push({name:action.name,title:action.arguments?.title||''});
+  }
+  validateWorkspace(next);
+  const reply=results.length?'Concluído. '+results.map(r=>r.title?`“${r.title}”: alteração salva.`:'Alteração salva.').join(' '):plan.text||'Preciso de mais detalhes para ajudar.';
+  next.chat.push({id:crypto.randomUUID(),role:'assistant',text:reply,at:new Date().toISOString()});next.chat=next.chat.slice(-80);
+  const result=await rpc(auth,'commit_ai_operation',{operation_id:plan.id,expected_revision:plan.revision,next_payload:next,operation_result:{text:reply,completed:true}});
+  return json(result);
 }
 
 function serve(pathname){
@@ -54,4 +94,16 @@ function serve(pathname){
   return new Response(Uint8Array.from(atob(asset.body),c=>c.charCodeAt(0)),{headers:{'content-type':asset.type,'cache-control':clean==='/index.html'?'no-cache':'no-cache','x-content-type-options':'nosniff','content-security-policy':"default-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; connect-src 'self' https://slpsmklvdvibbtqbedxm.supabase.co; script-src 'self'; base-uri 'none'"}});
 }
 
-export default {async fetch(request,env){const url=new URL(request.url);if(url.pathname==='/api/chat'){if(request.method!=='POST')return json({error:'Método não permitido.'},405);return chat(request,env)}if(!['GET','HEAD'].includes(request.method))return new Response('Método não permitido',{status:405});const response=serve(url.pathname);return request.method==='HEAD'?new Response(null,{status:response.status,headers:response.headers}):response}};
+export default {async fetch(request,env){
+  const url=new URL(request.url);
+  if(['/api/chat','/api/execute'].includes(url.pathname)){
+    if(request.method!=='POST')return json({error:'Método não permitido.'},405);
+    try{
+      const auth=await authenticate(request);
+      if(!auth)return json({error:'Entre na sua conta para conversar com a IA.'},401);
+      return url.pathname==='/api/chat'?await chat(request,env,auth):await execute(request,env,auth);
+    }catch(error){return json({error:error.message||'Serviço temporariamente indisponível.'},error.code==='40001'?409:503);}
+  }
+  if(!['GET','HEAD'].includes(request.method))return new Response('Método não permitido',{status:405});
+  const response=serve(url.pathname);return request.method==='HEAD'?new Response(null,{status:response.status,headers:response.headers}):response;
+}};

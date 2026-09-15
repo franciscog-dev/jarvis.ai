@@ -18,7 +18,8 @@ for(const file of walk(publicDir)){
 await rm(dist,{recursive:true,force:true});
 await mkdir(join(dist,'server'),{recursive:true});
 await mkdir(join(dist,'.openai'),{recursive:true});
-const worker=await readFile(join(root,'server','worker.js'),'utf8');
+const bundled=await build({entryPoints:[join(root,'server','worker.js')],bundle:true,format:'esm',platform:'browser',write:false});
+const worker=bundled.outputFiles[0].text;
 await writeFile(join(dist,'server','index.js'),`const ASSETS=${JSON.stringify(assets)};\n${worker}`);
 await copyFile(join(root,'server','prompt.js'),join(dist,'server','prompt.js'));
 const hosting=JSON.parse(await readFile(join(root,'.openai','hosting.json'),'utf8'));

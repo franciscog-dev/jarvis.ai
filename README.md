@@ -39,4 +39,4 @@ ser importado explicitamente. Estilos Jarvis, Glass e Material em Ajustes → Ap
 
 Leia [o estado da migração](docs/SUPABASE-MIGRATION.md) para configurar os e-mails,
 entender a persistência de compatibilidade e os limites antes do lançamento público.
-Não há ainda compartilhamento familiar, executor de IA no servidor ou publicação Pages.
+O executor da IA já roda no servidor. Compartilhamento familiar, migração completa para as tabelas normalizadas e publicação Pages continuam pendentes.
