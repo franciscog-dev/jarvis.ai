@@ -1,3 +1,4 @@
+import {build} from 'esbuild';
 import {readFile,mkdir,rm,writeFile,copyFile} from 'node:fs/promises';
 import {join,relative,resolve} from 'node:path';
 import {readdirSync} from 'node:fs';
@@ -7,6 +8,7 @@ const publicDir=join(root,'public');
 const dist=join(root,'dist');
 const types={'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8','.json':'application/json; charset=utf-8','.svg':'image/svg+xml','.png':'image/png','.jpg':'image/jpeg','.jpeg':'image/jpeg','.webp':'image/webp','.ico':'image/x-icon'};
 const walk=dir=>readdirSync(dir,{withFileTypes:true}).flatMap(entry=>entry.isDirectory()?walk(join(dir,entry.name)):[join(dir,entry.name)]);
+await build({stdin:{contents:"export {createClient} from '@supabase/supabase-js'",resolveDir:root},outfile:join(publicDir,'vendor/supabase.js'),bundle:true,format:'esm',minify:true,legalComments:'eof'});
 const assets={};
 for(const file of walk(publicDir)){
   const path='/'+relative(publicDir,file).replaceAll('\\','/');

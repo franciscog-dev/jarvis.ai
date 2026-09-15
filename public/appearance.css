@@ -1,0 +1,58 @@
+/* Appearance changes only presentation; finance colors retain their meaning. */
+:root { color-scheme: dark; }
+:root[data-theme=light] { color-scheme: light; }
+button, input, select, textarea { transition: border-color .16s, background-color .16s, box-shadow .16s; }
+:focus-visible { outline: 3px solid var(--blue); outline-offset: 3px; }
+.design-picker { border: 0; margin: 24px 0 16px; padding: 0; min-width: 0; }
+.design-picker legend { font-weight: 650; margin-bottom: 12px; }
+.design-options { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 10px; }
+.design-option { position: relative; display: flex; flex-direction: column; gap: 8px; padding: 12px; border: 2px solid var(--border); border-radius: 16px; cursor: pointer; min-width: 0; }
+.design-option:has(input:checked) { border-color: var(--blue); background: var(--selected); }
+.design-option input { position: absolute; right: 10px; top: 10px; width: 18px; height: 18px; accent-color: var(--blue); z-index: 1; }
+.design-option strong { font-size: 14px; }
+.design-option small { font-size: 12px; line-height: 1.5; color: var(--muted); }
+.design-preview { height: 66px; display: grid; grid-template-columns: 1fr 1fr; gap: 5px; padding: 10px; background: #10253f; border-radius: 8px; }
+.design-preview i { grid-column: 1/-1; width: 60%; height: 7px; background: #dfbe78; border-radius: 9px; }
+.design-preview b,.design-preview em { background: #285078; border-radius: 5px; }
+.preview-glass { background: linear-gradient(125deg,#376795,#173554 65%,#665436); }
+.preview-glass b,.preview-glass em { background: #ffffff22; border: 1px solid #ffffff55; }
+.preview-material { border-radius: 20px; background: #dce7f9; }
+.preview-material i { background: #315d96; }
+.preview-material b,.preview-material em { background: #b5ccec; border-radius: 12px; }
+.effects-choice { display: flex; align-items: center; gap: 10px; font-size: 14px; min-height: 44px; }
+.effects-choice input { width: 19px; height: 19px; }
+.appearance-note { display: block; color: var(--muted); line-height: 1.6; margin-top: 8px; }
+[data-design=glass] body { background: radial-gradient(ellipse at 10% 0%,#20466a66,transparent 55%),radial-gradient(ellipse at 100% 70%,#87652622,transparent 45%),var(--bg); background-attachment: fixed; }
+[data-design=glass] .card,[data-design=glass] .debt-card { border-radius: 20px; box-shadow: 0 10px 35px #00000012,inset 0 1px #ffffff0a; }
+@supports (backdrop-filter:blur(12px)) {
+  [data-design=glass] .card:not(.balance),[data-design=glass] .debt-card { background: color-mix(in srgb,var(--surface) 88%,transparent); backdrop-filter: blur(12px); }
+  [data-design=glass] aside,[data-design=glass] .lockcard { backdrop-filter: blur(18px); }
+}
+[data-design=glass] dialog,[data-design=glass] .jarvis-panel { border-radius: 24px; box-shadow: 0 24px 90px #00000040; }
+[data-design=glass] .lock-shell { border: 1px solid var(--border); box-shadow: 0 30px 100px #00000030; }
+[data-design=material] { --bg:#101723; --surface:#192334; --border:#344155; --selected:#29476a; --blue:#a2caff; }
+[data-design=material][data-theme=light] { --bg:#f4f6fc; --surface:#eaf0f9; --border:#ced8e8; --selected:#d4e5ff; --blue:#245d98; }
+[data-design=material] .card,[data-design=material] .debt-card { border:0; border-radius:28px; box-shadow:none; }
+[data-design=material] .balance { background:var(--selected); color:var(--text); }
+[data-design=material] .balance .subline,[data-design=material] .balance .cardlabel { color:var(--muted); }
+[data-design=material] button.primary { border-radius:28px; background:var(--blue); color:#10233c; font-weight:650; }
+[data-design=material][data-theme=light] button.primary { color:white; }
+[data-design=material] button.secondary,[data-design=material] .theme-toggle { border-radius:24px; }
+[data-design=material] aside nav button { border-radius:28px; }
+[data-design=material] dialog,[data-design=material] .jarvis-panel { border-radius:28px; }
+[data-design=material] input:not([type=checkbox]):not([type=radio]),[data-design=material] select { border-radius:12px; background:var(--bg); }
+[data-design=material] .lock-shell { border-radius:32px; }
+[data-effects=off] *,[data-effects=off] *::before,[data-effects=off] *::after { animation:none!important; transition:none!important; backdrop-filter:none!important; scroll-behavior:auto!important; }
+[data-effects=off] .card:not(.balance),[data-effects=off] .debt-card { background:var(--surface); }
+@media(prefers-reduced-motion:reduce) { *,*::before,*::after { animation:none!important; transition:none!important; scroll-behavior:auto!important; } }
+@media(prefers-reduced-transparency:reduce) { .card:not(.balance),.debt-card { backdrop-filter:none!important; background:var(--surface)!important; } }
+@media(max-width:700px) {
+  .design-options { gap:7px; }
+  .design-option { padding:8px; border-radius:12px; }
+  .design-option small { font-size:11px; }
+  .design-preview { height:55px; padding:8px; }
+  [data-design=glass] .card:not(.balance),[data-design=glass] .debt-card { backdrop-filter:none; background:var(--surface); }
+  [data-design=material] .card,[data-design=material] .debt-card { border-radius:22px; }
+  [data-design] .jarvis-panel { border-radius:0; }
+}
+[data-design=material] .balance .amount {color:var(--text)}

@@ -171,7 +171,7 @@ async function sendMessage(text,api){
   try{
     await api.persist(next);api.render();
     const current=api.getData();
-    const response=await fetch('/api/chat',{method:'POST',signal,headers:{'content-type':'application/json'},body:JSON.stringify({message:clean,history:current.chat.slice(-12).map(({role,text})=>({role,text})),context:compactContext(current,api)})});
+    const response=await fetch('/api/chat',{method:'POST',signal,headers:{'content-type':'application/json',...(api.authHeaders?await api.authHeaders():{})},body:JSON.stringify({message:clean,history:current.chat.slice(-12).map(({role,text})=>({role,text})),context:compactContext(current,api)})});
     const payload=await response.json().catch(()=>({error:'O serviço de IA está indisponível agora.'}));
     if(!response.ok)throw Error(payload.error||'O serviço de IA não respondeu.');
     if(requestGeneration!==generation||!api.getData())return;

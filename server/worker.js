@@ -25,6 +25,12 @@ function outputText(response){
 }
 
 async function chat(request,env){
+  const authorization=request.headers.get('authorization');
+  if(!authorization?.startsWith('Bearer '))return json({error:'Entre na sua conta para conversar com a IA.'},401);
+  let auth;
+  try{auth=await fetch('https://slpsmklvdvibbtqbedxm.supabase.co/auth/v1/user',{headers:{authorization,apikey:'sb_publishable_IAZEALct2itx9tvNvunYwQ_nbm62L6p'}})}catch{return json({error:'Não foi possível verificar sua sessão.'},503)}
+  if(!auth.ok)return json({error:'Sua sessão expirou. Entre novamente.'},401);
+
   if(!env.OPENAI_API_KEY)return json({error:'A chave da IA ainda não está configurada no servidor.'},503);
   const length=Number(request.headers.get('content-length')||0);if(length>180000)return json({error:'Mensagem muito grande.'},413);
   let body;try{body=await request.json()}catch{return json({error:'Pedido inválido.'},400)}
@@ -45,7 +51,7 @@ function serve(pathname){
   const clean=pathname==='/'?'/index.html':pathname;
   const asset=ASSETS[clean]||(!pathname.includes('.')?ASSETS['/index.html']:null);
   if(!asset)return new Response('Não encontrado',{status:404});
-  return new Response(Uint8Array.from(atob(asset.body),c=>c.charCodeAt(0)),{headers:{'content-type':asset.type,'cache-control':clean==='/index.html'?'no-cache':'public, max-age=3600','x-content-type-options':'nosniff','content-security-policy':"default-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; connect-src 'self'; script-src 'self'; base-uri 'none'"}});
+  return new Response(Uint8Array.from(atob(asset.body),c=>c.charCodeAt(0)),{headers:{'content-type':asset.type,'cache-control':clean==='/index.html'?'no-cache':'no-cache','x-content-type-options':'nosniff','content-security-policy':"default-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; connect-src 'self' https://slpsmklvdvibbtqbedxm.supabase.co; script-src 'self'; base-uri 'none'"}});
 }
 
 export default {async fetch(request,env){const url=new URL(request.url);if(url.pathname==='/api/chat'){if(request.method!=='POST')return json({error:'Método não permitido.'},405);return chat(request,env)}if(!['GET','HEAD'].includes(request.method))return new Response('Método não permitido',{status:405});const response=serve(url.pathname);return request.method==='HEAD'?new Response(null,{status:response.status,headers:response.headers}):response}};

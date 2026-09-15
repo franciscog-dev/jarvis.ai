@@ -1,3 +1,68 @@
+# Beta com conta — atualização de 15/09/2026
+
+A interface agora oferece cadastro, login por senha, confirmação, recuperação,
+sessão persistente opcional e saída pelo Supabase Auth. O modo local com PIN
+continua separado. Uma conta nova começa vazia e sem Diária Shake ativa.
+
+## Persistência desta beta
+
+`public/cloud.js` usa a chave publicável e RPCs autenticadas. O estado do cliente
+é salvo em `personal_workspaces`, um documento de compatibilidade por usuário
+associado a um household. O banco confere autoria, participação e revisão em cada
+salvamento. Revisões antigas são recusadas, sem sobrescrever a outra edição.
+Não há salvamento offline nem atualização em tempo real: recarregar ou usar
+Ajustes → Sua conta → Atualizar dados busca a versão atual.
+
+**Os lançamentos da beta ainda não são gravados nas tabelas normalizadas abaixo.**
+Essa ponte permite testar todas as telas existentes sem uma conversão destrutiva.
+Não confundir os RPCs do modelo normalizado com os usados pelo cliente atual.
+Compartilhamento familiar fica indisponível até concluir o adaptador normalizado.
+A auditoria do documento registra revisão/autor, sem copiar conversas privadas.
+
+A importação explícita aceita o cofre local ou um backup, pede o PIN no navegador
+e só permite uma conta vazia. O original não é removido. O backup da nuvem também
+é cifrado no navegador com um PIN escolhido na exportação. Nunca envia o PIN.
+
+`/api/chat` agora verifica o token com Supabase Auth antes de usar OpenAI. As ações
+ainda são validadas/executadas pelo cliente e persistidas pelo RPC. Um executor de
+ferramentas no servidor, limites de consumo e idempotência de comandos completos
+continuam necessários antes de abrir um serviço comercial. O site permanece privado.
+No modo exclusivamente local, o chat pede login; os controles financeiros continuam.
+
+## Configuração externa necessária para testar os e-mails
+
+O conector disponível não expõe atualização da configuração de Auth/SMTP.
+Não foi possível verificar a entrega real de e-mails nem alterar os callbacks.
+No dashboard de `slpsmklvdvibbtqbedxm`, configurar:
+
+- Authentication → URL Configuration → Site URL e Redirect URLs:
+  `https://mes-claro-pessoal.franciscogabr-contat.chatgpt.site/`.
+- Manter confirmação de e-mail e cadastro por e-mail/senha habilitados.
+- Configurar SMTP antes de liberar outros usuários. O remetente padrão do Supabase
+  tem limites e pode restringir destinatários aos membros da organização.
+- Templates de confirmação e recuperação podem incluir `{{ .Token }}` para permitir
+  código de seis dígitos. O formulário também aceita o link original de verificação
+  do projeto: útil se o callback ainda aponta para localhost.
+
+Nenhum e-mail de teste foi enviado e nenhum usuário de teste permanente foi criado.
+Não desativar confirmação como atalho. O projeto não está liberado para produção
+multiusuário somente porque o formulário de cadastro está implementado.
+
+## Design e validação
+
+Ajustes → Aparência permite Jarvis, Glass e Material (interpretação própria),
+claro/escuro e redução de efeitos. Preferências visuais são locais ao dispositivo.
+`appearance.js` e `appearance.css` isolam o design das regras financeiras.
+O SDK Supabase tem versão fixada no lockfile; `npm run build` gera o bundle local
+em `public/vendor/supabase.js`. Não depende de um CDN em tempo de execução.
+
+Testes de navegador usam uma API de Auth isolada para não enviar e-mails; cobrem
+cadastro/recuperação, login/logout, persistência e conflito. Os testes SQL executam
+RLS e CAS em PostgreSQL; um teste transacional no banco hospedado também confirmou
+que outro usuário obtém zero linhas. A transação foi revertida.
+
+## Histórico da fundação (estado anterior, para referência)
+
 # Migração multiusuário — estado da implementação
 
 Esta branch contém a fundação PostgreSQL testada e o layout para celular. **Ainda não conecta a interface

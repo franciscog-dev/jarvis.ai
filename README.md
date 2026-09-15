@@ -31,11 +31,12 @@ npm run check
 
 O servidor espera `OPENAI_API_KEY` e, opcionalmente, `OPENAI_MODEL` no ambiente de execução. Nunca coloque uma chave real no repositório. Arquivos `.env` estão ignorados pelo Git.
 
-## Armazenamento atual
+## Armazenamento e contas na beta
 
-Os dados financeiros ficam criptografados no navegador. O Supabase ainda não está conectado.
-# Migração Supabase
+Cadastro, login e recuperação usam Supabase Auth. A conta salva seu espaço pessoal
+na nuvem com controle de revisão; o cofre local com PIN permanece separado e pode
+ser importado explicitamente. Estilos Jarvis, Glass e Material em Ajustes → Aparência.
 
-A fundação multiusuário está em `supabase/migrations`, com testes PostgreSQL em
-`tests/database.test.mjs`. A interface atual ainda usa armazenamento local.
-Veja [o estado da migração e as etapas de ativação](docs/SUPABASE-MIGRATION.md).
+Leia [o estado da migração](docs/SUPABASE-MIGRATION.md) para configurar os e-mails,
+entender a persistência de compatibilidade e os limites antes do lançamento público.
+Não há ainda compartilhamento familiar, executor de IA no servidor ou publicação Pages.

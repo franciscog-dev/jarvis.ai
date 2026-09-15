@@ -163,3 +163,27 @@ test('monthly recurrence clamps February without drifting March and respects pau
   await asUser(alice, tx => tx.query('update public.recurrence_rules set enabled=false where id=$1', [rule]));
   assert.equal((await asUser(alice, tx => one(tx, "select public.project_recurrence($1,'2028-04-01','2028-06-30') as count", [rule]))).count, 0);
 });
+
+test('beta workspace is personal, initializes once and rejects stale saves', async () => {
+  const open = user => asUser(user, tx => one(tx,'select * from public.open_personal_workspace()'));
+  const first = await open(alice);
+  assert.equal((await open(alice)).id,first.id);
+  assert.equal(first.payload.settings.dailyShake.enabled,false);
+  assert.equal(first.payload.transactions.length,0);
+  await open(bob);
+  assert.equal((await asUser(bob,tx=>tx.query('select * from public.personal_workspaces where id=$1',[first.id]))).rows.length,0);
+  await assert.rejects(asUser(null,tx=>tx.query('select * from public.open_personal_workspace()'),'anon'),/permission denied/);
+  await assert.rejects(asUser(alice,tx=>tx.query('update public.personal_workspaces set revision=90')),/permission denied/);
+  const save=(revision,payload)=>asUser(alice,tx=>one(tx,'select public.save_personal_workspace($1,$2) as revision',[revision,payload]));
+  assert.equal((await save(0,{...first.payload,opening:6000})).revision,1);
+  await assert.rejects(save(0,first.payload),/Workspace changed/);
+  assert.equal((await open(alice)).payload.opening,6000);
+  await assert.rejects(save(1,{transactions:'invalid'}),/Invalid workspace/);
+  assert.equal((await open(bob)).payload.opening,0);
+});
+
+test('workspace audit never copies private chat into household history',async()=>{
+  const events=(await asUser(alice,tx=>tx.query("select before_data,after_data from public.audit_events where table_name='personal_workspaces'"))).rows;
+  assert.ok(events.length>0);
+  for(const event of events){assert.deepEqual(Object.keys(event.before_data),['revision']);assert.deepEqual(Object.keys(event.after_data),['revision']);}
+});

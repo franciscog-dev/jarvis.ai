@@ -1,0 +1,23 @@
+.auth-screen .lockcard h1{font-size:clamp(25px,4vw,34px);letter-spacing:-.8px;margin-top:24px}
+.auth-screen .lockcard{max-height:none}
+.auth-screen form{margin-top:22px}
+.auth-screen form>label{display:block;margin-bottom:16px;font-size:14px;font-weight:550}
+.auth-screen form>.effects-choice{display:flex;font-weight:400}
+.auth-screen form input:not([type=checkbox]){width:100%;min-height:48px;margin-top:8px;font-size:16px}
+.password-field{position:relative}
+.password-field input{padding-right:80px}
+.password-field button{position:absolute;right:5px;bottom:3px;min-height:44px;background:none;color:var(--blue);font-size:12px}
+.auth-beta{font-size:10px;letter-spacing:2px;border:1px solid var(--border);border-radius:20px;padding:6px 10px;color:var(--muted)}
+.auth-links{display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px;margin-top:16px}
+.auth-links button{background:none;color:var(--blue);font-size:13px;padding:10px 0;min-height:44px}
+.auth-local{width:100%;margin-top:16px}
+.auth-foot{font-size:12px!important;line-height:1.7!important;margin-top:20px!important}
+.auth-notice{font-size:13px!important;color:var(--blue)!important}
+.auth-notice:empty{display:none}
+.cloud-status{color:var(--muted);font-size:12px;line-height:1.6}
+.account-actions{display:flex;flex-wrap:wrap;gap:10px;margin-top:16px}
+@media(max-width:700px){.auth-screen .lockcard{padding:26px 22px}.auth-screen .lock-visual{display:none}.auth-screen .lock-shell{max-width:460px}.auth-screen{padding:20px 12px}}
+.auth-screen form{gap:8px}
+.auth-screen form>label{margin-bottom:8px}
+.auth-screen .error:empty{display:none}
+.auth-screen .lockcard .lock-top{margin-bottom:20px}
