@@ -1,0 +1,83 @@
+/* Jarvis workspace: layered surfaces, legible hierarchy, brief purposeful motion. */
+[data-theme=dark]{--bg:#080f1c;--surface:#121e30;--border:#26374e;--muted:#a3b3c9;--selected:#203853;--shadow:0 12px 32px #00000018}
+[data-theme=light]{--bg:#edf2f8;--surface:#fff;--border:#d6e0ec;--muted:#52677f;--shadow:0 10px 30px #233d6210}
+body{background:radial-gradient(ellipse at 75% 0%,#428ec517,transparent 55%),var(--bg)}
+main{max-width:1680px;padding-top:24px}
+.topbar{border-bottom:0;padding-bottom:16px}
+.topactions>button{border-radius:12px}
+aside{background:linear-gradient(170deg,#102238,#091322 75%);border-right:1px solid #819bb51a}
+aside .brandmark,.mobilebrand .brandmark{background:linear-gradient(135deg,#334f69,#162b42);border:1px solid #d9b97677;box-shadow:inset 0 1px #ffffff25,0 0 20px #80c5ff10}
+aside nav button{min-height:50px;border-radius:12px;transition:background .2s,transform .2s}
+aside nav button.active{background:linear-gradient(100deg,#d9b97620,#6badde12);color:#f0d398;box-shadow:inset 3px 0 #dabc7b}
+aside .navlabel{font-size:12px;letter-spacing:2px;margin-bottom:18px}
+.heading{margin-top:22px;margin-bottom:24px}
+.heading h1{font-size:clamp(26px,2.5vw,36px);letter-spacing:-1.3px}
+.heading p{line-height:1.6}
+.primary{border-radius:13px;background:linear-gradient(120deg,#efcf8c,#d6ae63);border-color:#e4c382;box-shadow:0 5px 18px #c59e4220,inset 0 1px #fff7;transition:transform .18s,box-shadow .18s}
+.secondary,.theme-toggle{border-radius:12px;box-shadow:inset 0 1px #ffffff09}
+.month{border:1px solid var(--border);background:var(--surface);border-radius:14px;padding:2px 7px;gap:20px}
+.month button{width:38px;height:38px;border-radius:10px;color:var(--muted)}
+.month strong{text-transform:capitalize;font-size:14px}
+.card,[data-design=glass] .card{border-radius:22px;box-shadow:var(--shadow),inset 0 1px #ffffff08}
+.overview{gap:16px}
+.overview .card{padding:24px;border-top:1px solid var(--border);position:relative}
+.overview .balance{background:radial-gradient(ellipse at 100% 0%,#5799be35,transparent 65%),linear-gradient(125deg,#183954,#10273f);border:1px solid #6e9ab757;box-shadow:0 14px 35px #06132622,inset 0 1px #dcbd8088;isolation:isolate}
+.balance::before,.balance::after{content:'';position:absolute;width:220px;height:220px;border:1px solid #c4e3ff15;border-radius:50%;right:-115px;top:-65px;pointer-events:none;z-index:-1}
+.balance::after{width:310px;height:310px;right:-160px;top:-110px;border-color:#d9b97620}
+.overview .balance .amount{font-size:clamp(32px,3vw,46px);letter-spacing:-1.6px;margin:22px 0 18px}
+.balance .cardlabel{letter-spacing:.4px;color:#d4e3f2}
+.overview .income-card{background:linear-gradient(150deg,color-mix(in srgb,var(--income) 7%,var(--surface)),var(--surface) 75%)}
+.overview .expense-card{background:linear-gradient(150deg,color-mix(in srgb,var(--expense) 6%,var(--surface)),var(--surface) 75%)}
+.income-card .amount{color:var(--income)}.expense-card .amount{color:var(--expense)}
+.roundicon{border-radius:11px;width:34px;height:34px}
+.subline{font-size:14px;line-height:1.6}
+.month-card{padding:26px;margin-top:22px;background:linear-gradient(170deg,color-mix(in srgb,var(--blue) 3%,var(--surface)),var(--surface))}
+.eyebrow{font-size:12px;letter-spacing:1.6px}
+.chart-controls select,.segmented{border-radius:11px}
+.segmented button{border-radius:8px;min-height:36px;font-size:14px}
+.segmented button[aria-pressed=true]{box-shadow:0 2px 7px #00000012}
+.chart-grid{opacity:.65}.chart-line{stroke-width:3}
+.day-detail{background:var(--bg);border:1px solid var(--border);border-radius:12px;padding:14px;margin-top:12px}
+.notice{border-radius:17px;background:linear-gradient(110deg,color-mix(in srgb,var(--gold) 7%,var(--surface)),var(--surface));border-color:color-mix(in srgb,var(--gold) 23%,var(--border))}
+.insight-label{border:0;padding:8px 12px;background:var(--gold-wash);border-radius:9px;letter-spacing:1px}
+.cardhead h2{font-size:19px}.listitem{padding:18px 4px;transition:background .2s;border-radius:8px}
+.itemicon{width:42px;height:42px;border-radius:14px}.itemmain strong{font-weight:600}
+.empty{padding:30px 15px;max-width:390px;margin:auto;line-height:1.7}
+.emptyicon{display:grid;place-items:center;width:52px;height:52px;margin:0 auto 12px!important;border:1px solid var(--border);background:var(--selected);border-radius:17px}
+.donut{box-shadow:0 0 0 9px color-mix(in srgb,var(--border) 35%,transparent);margin:14px}
+.debt-card{border-radius:20px;box-shadow:var(--shadow)}
+.settings{max-width:900px}.settings>.card{padding:26px}
+input:not([type=checkbox]):not([type=radio]),select,textarea{border-radius:11px;min-height:44px}
+input:focus,select:focus,textarea:focus{border-color:var(--blue);box-shadow:0 0 0 3px color-mix(in srgb,var(--blue) 12%,transparent)}
+dialog{border-radius:24px}dialog[open]{animation:workspace-dialog .24s cubic-bezier(.2,.8,.2,1) both}
+dialog::backdrop{background:#030914ad;backdrop-filter:blur(6px)}
+.jarvis-panel{border:1px solid #739bbf45;background:var(--surface);box-shadow:0 28px 100px #0007}
+.jarvis-tabs{padding:6px 12px;gap:8px}.jarvis-tabs button{border-radius:10px}
+.chat-messages{background:radial-gradient(ellipse at 100% 0%,#599fc710,transparent 70%),var(--bg)}
+.chat-bubble{box-shadow:0 4px 12px #0000000b;border:1px solid var(--border);line-height:1.65}
+.chat-row.user .chat-bubble{background:linear-gradient(130deg,#244f76,#193b5b);color:#f0f6ff;border-color:#648bae40}
+.chat-row:last-child{animation:workspace-enter .25s ease-out both}
+.jarvis-orb{box-shadow:0 8px 28px #0004,0 0 0 5px #76bce913;transition:transform .2s,box-shadow .2s}
+#content>.overview,#content>.month-card,#content>.columns,#content>.transactions,#content>.settings,#content>.debt-grid{animation:workspace-enter .38s cubic-bezier(.2,.7,.2,1) both}
+#content>.month-card{animation-delay:.045s}#content>.columns{animation-delay:.085s}
+.budgetbar span{transform-origin:left;animation:workspace-bar .6s ease-out both}
+@keyframes workspace-enter{from{opacity:0;transform:translateY(9px)}to{opacity:1;transform:translateY(0)}}
+@keyframes workspace-dialog{from{opacity:0;transform:translateY(15px) scale(.98)}to{opacity:1;transform:none}}
+@keyframes workspace-bar{from{transform:scaleX(0)}to{transform:scaleX(1)}}
+@media(hover:hover) and (pointer:fine){.primary:hover,.jarvis-orb:hover{transform:translateY(-2px);box-shadow:0 9px 28px #c59e4225}.secondary:hover{border-color:var(--blue)}aside nav button:hover{transform:translateX(3px)}.listitem:hover{background:color-mix(in srgb,var(--selected) 45%,transparent)}}
+button:active{transform:scale(.98)}
+[data-design=material] .card{border-radius:28px;box-shadow:none}
+[data-design=material] .balance{color:#eef4ff}[data-design=material] .balance .amount{color:#f4f7ff}
+[data-theme=light] .jarvis-panel{border-color:var(--border)}
+@media(max-width:760px){
+ main{padding:16px 16px calc(110px + env(safe-area-inset-bottom))}.heading{margin:22px 0 20px}.heading h1{font-size:27px}.heading p{font-size:14px}.heading .primary{border-radius:14px}
+ aside{background:#0c192bea;backdrop-filter:blur(18px);border-top:1px solid #7593b333;border-radius:20px 20px 0 0;box-shadow:0 -8px 30px #00000012}
+ aside nav button.active{box-shadow:none;background:#d7b7731a}aside nav button{min-height:54px}aside nav button span:first-child{padding:2px 10px;border-radius:9px}
+ aside nav button.active span:first-child{background:#d7b7731c}
+ .month{width:100%;padding:2px 4px}.overview{gap:10px}.overview .card{padding:17px}.overview .balance{padding:23px}.overview .balance .amount{font-size:38px;margin:20px 0 16px}
+ .overview .amount{font-size:clamp(22px,5.8vw,29px)}.overview .cardlabel{font-size:14px}.overview .roundicon{width:26px;height:26px;border-radius:9px}.subline{font-size:13px}
+ .card,[data-design=glass] .card{border-radius:20px}.month-card{padding:19px 14px}.cardhead{gap:12px}.cardhead small{font-size:12px;text-align:right}.day-detail{padding:12px;font-size:14px}
+ .notice{gap:10px;padding:15px}.insight-label{padding:6px 8px;font-size:11px}.settings>.card{padding:20px}.jarvis-panel{border:0}.jarvis-tabs button{min-height:44px}
+}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
+@media(prefers-reduced-transparency:reduce){aside{backdrop-filter:none;background:#0c192b}}

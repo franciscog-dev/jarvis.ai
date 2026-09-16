@@ -102,10 +102,10 @@ test('estilos são selecionáveis, persistentes e cabem no celular nos dois tema
       await page.locator('aside [data-view=settings]').click();
     }
   }
-  await page.locator('#reduceEffects').check();await page.reload();
+  await expect(page.locator('#reduceEffects')).toHaveCount(0);await page.emulateMedia({reducedMotion:'reduce'});await page.reload();
   await expect(page.locator('main')).toBeVisible();
   await expect(page.locator('html')).toHaveAttribute('data-design','material');
-  await expect(page.locator('html')).toHaveAttribute('data-effects','off');
+  expect(await page.evaluate(()=>matchMedia('(prefers-reduced-motion: reduce)').matches)).toBe(true);
 });
 
 // Browser integration uses an isolated Auth/Data API double: no emails are sent.
@@ -223,9 +223,9 @@ test('credits display daily balance and require confirmation before borrowing to
  expect(await page.evaluate(()=>localStorage.getItem('mesclaro-v1'))).toBe(null);
 });
 
-test('landing animations can be paused and respect reduced motion',async({page})=>{
+test('landing respects device motion preference without an effects button',async({page})=>{
  await page.emulateMedia({reducedMotion:'no-preference'});await page.goto('http://127.0.0.1:5173');
  await expect(page.locator('html')).toHaveClass(/motion-on/);
- await page.locator('.motion-toggle').click();await expect(page.locator('html')).toHaveClass(/effects-paused/);
- await page.emulateMedia({reducedMotion:'reduce'});await expect(page.locator('.motion-toggle')).toHaveAttribute('aria-pressed','true');
+ await expect(page.locator('.motion-toggle')).toHaveCount(0);
+ await page.emulateMedia({reducedMotion:'reduce'});await expect(page.locator('html')).toHaveClass(/effects-paused/);
 });
