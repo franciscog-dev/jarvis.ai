@@ -229,3 +229,57 @@ test('expired trials preserve read/export access but refuse edits and AI',async(
   await assert.rejects(asUser(bob,tx=>tx.query('select public.save_personal_workspace($1,$2)',[state.revision,state.payload])),/teste terminou/);
   assert.equal((await asUser(bob,tx=>one(tx,'select public.consume_ai_request() as allowed'))).allowed,false);
 });
+
+async function creditUser(plan='plus'){
+ const id=crypto.randomUUID();await db.query('insert into auth.users values($1,now())',[id]);
+ await asUser(id,tx=>tx.query("select public.complete_onboarding('Credits','organize',0)"));
+ await db.query("update public.billing_accounts set plan=$2,status='active',current_period_end=now()+interval '30 days' where user_id=$1",[id,plan]);return id;
+}
+const balance=id=>asUser(id,tx=>one(tx,'select public.get_ai_credit_balance() as value')).then(r=>r.value);
+async function reserve(id){const key={id:crypto.randomUUID(),secret:crypto.randomUUID()+crypto.randomUUID()};key.units=(await asUser(id,tx=>one(tx,'select public.reserve_ai_credit($1,$2) as units',[key.id,key.secret]))).units;return key;}
+async function charge(id,key,cost=2){const w=await asUser(id,tx=>one(tx,'select * from public.open_personal_workspace()'));return asUser(id,tx=>one(tx,'select public.commit_metered_ai_operation($1,$2,$3,$4,$5,$6) as result',[key.id,key.secret,cost,w.revision,w.payload,{completed:true}]));}
+
+test('daily credits charge half for queries, one for actions, and release cancellations',async()=>{
+ const id=await creditUser();assert.equal((await balance(id)).daily,2);
+ const query=await reserve(id);assert.equal(query.units,2);assert.equal((await balance(id)).daily,1);
+ await charge(id,query,1);assert.equal((await balance(id)).daily,1.5);
+ await charge(id,query,1);assert.equal((await balance(id)).daily,1.5);
+ const action=await reserve(id);await charge(id,action);assert.equal((await balance(id)).daily,.5);
+ const canceled=await reserve(id);assert.equal(canceled.units,1);assert.equal((await balance(id)).daily,0);
+ await asUser(id,tx=>tx.query('select public.release_ai_credit($1,$2)',[canceled.id,canceled.secret]));assert.equal((await balance(id)).daily,.5);
+ const half=await reserve(id);await assert.rejects(charge(id,half,2),/insuficientes/);
+ await db.query("update private.ai_credit_requests set expires_at=now()-interval '1 minute' where id=$1",[half.id]);assert.equal((await balance(id)).daily,.5);
+});
+
+test('credit reservations resist cross-user access and roll back charges on save conflict',async()=>{
+ const id=await creditUser(),other=await creditUser('pro');assert.equal((await balance(other)).daily,5);
+ const key=await reserve(id);await assert.rejects(charge(other,key),/Invalid reservation/);
+ await asUser(other,tx=>tx.query('select public.release_ai_credit($1,$2)',[key.id,key.secret]));assert.equal((await balance(id)).daily,1);
+ const w=await asUser(id,tx=>one(tx,'select * from public.open_personal_workspace()'));
+ await assert.rejects(asUser(id,tx=>tx.query('select public.commit_metered_ai_operation($1,$2,2,$3,$4,$5)',[key.id,key.secret,w.revision+1,w.payload,{}])),/Workspace changed/);
+ await asUser(id,tx=>tx.query('select public.release_ai_credit($1,$2)',[key.id,key.secret]));assert.equal((await balance(id)).daily,2);
+ await assert.rejects(asUser(id,tx=>tx.query('select * from private.ai_wallets')),/permission denied/);
+});
+
+test('one-day advance cannot be chained and essential has no daily credits',async()=>{
+ const id=await creditUser();await asUser(id,tx=>tx.query('select public.advance_ai_day()'));
+ const b=await balance(id);assert.equal(b.daily,4);assert.equal(b.tomorrow,0);assert.equal(b.canAdvance,false);
+ await assert.rejects(asUser(id,tx=>tx.query('select public.advance_ai_day()')),/não está disponível/);
+ await db.query("update private.ai_credit_days set advance_in=0,advance_out=4 where user_id=$1 and day=(now() at time zone 'America/Sao_Paulo')::date",[id]);assert.equal((await balance(id)).canAdvance,false);
+ const essential=await creditUser('essential');assert.equal((await balance(essential)).daily,0);assert.equal((await reserve(essential)).units,0);
+});
+
+test('Stripe credits require server confirmation, correct order and deduplicate paid sessions and refunds',async()=>{
+ const id=await creditUser('essential');
+ await db.exec("insert into public.credit_packages values(5,500,'plink_test','https://buy.stripe.com/test_credits',false,true)");
+ const order=await asUser(id,tx=>one(tx,'select public.create_credit_order(5) as result'));const orderId=new URL(order.result.url).searchParams.get('client_reference_id');
+ const args=[orderId,'cs_test','pi_test','plink_test',500,'brl',false];
+ const fulfill=a=>db.query('select public.fulfill_credit_purchase($1,$2,$3,$4,$5,$6,$7)',a);
+ await assert.rejects(asUser(id,tx=>tx.query('select public.fulfill_credit_purchase($1,$2,$3,$4,$5,$6,$7)',args)),/permission denied/);
+ await assert.rejects(fulfill([...args.slice(0,4),100,...args.slice(5)]),/does not match/);
+ await fulfill(args);await fulfill(args);assert.equal((await balance(id)).purchased,5);
+ const key=await reserve(id);await charge(id,key,2);assert.equal((await balance(id)).purchased,4);
+ await db.query("select public.refund_credit_purchase('pi_test',100)");await db.query("select public.refund_credit_purchase('pi_test',100)");assert.equal((await balance(id)).purchased,3);
+ const other=await creditUser();assert.equal((await balance(other)).purchased,0);
+ await assert.rejects(asUser(id,tx=>tx.query('select public.stripe_credit_webhook_configuration()')),/permission denied/);
+});

@@ -19,7 +19,7 @@ async function userAuth(request){
 }
 export async function billing(request,env){
  const path=new URL(request.url).pathname;
- if(path==='/api/billing/config')return reply({enabled:Boolean(ready(env)),testMode:env.STRIPE_SECRET_KEY?.startsWith('sk_test_')||false});
+ if(path==='/api/billing/config')return reply({enabled:Boolean(ready(env)),testMode:/^(sk|rk)_test_/.test(env.STRIPE_SECRET_KEY||'')||false});
  if(!ready(env))return reply({error:'As assinaturas pagas ainda não foram ativadas. Você pode experimentar o Plus gratuitamente, sem cartão.'},503);
  const stripe=stripeClient(env);
  try{
@@ -64,7 +64,7 @@ export async function billing(request,env){
   const matching=sessions.data.find(s=>s.metadata?.jarvis_plan===input.plan&&s.metadata?.jarvis_period===input.period);
   if(matching)return reply({url:matching.url});
   for(const session of sessions.data)await stripe.checkout.sessions.expire(session.id);
-  const session=await stripe.checkout.sessions.create({mode:'subscription',customer,line_items:[{price,quantity:1}],client_reference_id:auth.user.id,metadata:{jarvis_plan:input.plan,jarvis_period:input.period},subscription_data:{metadata:{jarvis_user_id:auth.user.id,jarvis_plan:input.plan}},success_url:appUrl+'/app?billing=success',cancel_url:appUrl+'/app?billing=canceled',payment_method_types:['card'],locale:'pt-BR',allow_promotion_codes:false},{idempotencyKey:`jarvis-checkout-${auth.user.id}-${input.plan}-${input.period}-${Math.floor(Date.now()/60000)}`});
+  const session=await stripe.checkout.sessions.create({mode:'subscription',integration_identifier:'jarvis_subscription_xqkpmvsa',customer,line_items:[{price,quantity:1}],client_reference_id:auth.user.id,metadata:{jarvis_plan:input.plan,jarvis_period:input.period},subscription_data:{metadata:{jarvis_user_id:auth.user.id,jarvis_plan:input.plan}},success_url:appUrl+'/app?billing=success',cancel_url:appUrl+'/app?billing=canceled',locale:'pt-BR',allow_promotion_codes:false},{idempotencyKey:`jarvis-checkout-${auth.user.id}-${input.plan}-${input.period}-${Math.floor(Date.now()/60000)}`});
   return reply({url:session.url});
  }catch{return reply({error:'Não foi possível abrir a cobrança agora. Nenhum acesso foi liberado sem confirmação da Stripe.'},502);}
 }

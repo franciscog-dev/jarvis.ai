@@ -12,8 +12,8 @@ Aplicativo web pessoal para controle financeiro, contas a pagar, dívidas, proje
 - gráficos de fluxo e saldo projetado;
 - previsão da Diária Shake;
 - temas claro e escuro;
-- PIN local com dados criptografados;
-- sessão configurável por aba;
+- conta Supabase, dados na nuvem e sessão persistente opcional;
+- créditos diários da IA, antecipação e compra de extras em teste;
 - assistente Jarvis para consultar e alterar dados por linguagem natural.
 
 ## Estrutura
@@ -36,8 +36,8 @@ O servidor espera `OPENAI_API_KEY` e, opcionalmente, `OPENAI_MODEL` no ambiente 
 ## Armazenamento e contas na beta
 
 Cadastro, login e recuperação usam Supabase Auth. A conta salva seu espaço pessoal
-na nuvem com controle de revisão; o cofre local com PIN permanece separado e pode
-ser importado explicitamente. Estilos Jarvis, Glass e Material em Ajustes → Aparência.
+na nuvem com controle de revisão. O PIN foi removido do acesso. Dados antigos
+podem ser recuperados explicitamente com o PIN antigo, apenas para importação. Estilos Jarvis, Glass e Material em Ajustes → Aparência.
 
 Leia [o estado da migração](docs/SUPABASE-MIGRATION.md) para configurar os e-mails,
 entender a persistência de compatibilidade e os limites antes do lançamento público.
@@ -47,7 +47,7 @@ O executor da IA já roda no servidor. Compartilhamento familiar, migração com
 
 A landing está em `/`; login, cadastro e painel estão em `/app`.
 O onboarding aparece uma única vez por conta e preserva os dados existentes.
-O checkout Stripe, portal e webhook estão implementados, mas a cobrança permanece
-desativada até configurar e validar os recursos da conta e um webhook público.
+Os extras usam Payment Links e webhook Supabase em modo de teste. Assinaturas e
+portal continuam desativados até configurar as credenciais e validar o fluxo completo.
 Veja [Lançamento e cobrança](docs/LAUNCH-AND-BILLING.md) para preços propostos,
 franquias, variáveis necessárias e limitações desta beta privada.

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {__executeAction as executeAction} from '../public/assistant.js';
+import {executeAction} from '../public/actions.js';
 
 const api={
   addMonths(date,offset){

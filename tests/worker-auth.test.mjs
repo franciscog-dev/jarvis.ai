@@ -14,10 +14,11 @@ test('server reads trusted state and commits a signed action before acknowledgin
   globalThis.fetch=async(url,options)=>{
     const respond=value=>new Response(JSON.stringify(value),{headers:{'content-type':'application/json'}});
     if(url.endsWith('/auth/v1/user'))return respond(user);
-    if(url.endsWith('/consume_ai_request'))return respond(true);
+    if(url.endsWith('/reserve_ai_credit'))return respond(2);
+    if(url.endsWith('/release_ai_credit'))return respond(null);
     if(url.endsWith('/open_personal_workspace'))return respond([{revision,payload:state}]);
     if(url.endsWith('/get_ai_receipt'))return respond(receipt);
-    if(url.endsWith('/commit_ai_operation')){const args=JSON.parse(options.body);assert.equal(args.expected_revision,revision);state=args.next_payload;receipt={...args.operation_result,revision:++revision};return respond(receipt);}
+    if(url.endsWith('/commit_metered_ai_operation')){const args=JSON.parse(options.body);assert.equal(args.cost_units,2);assert.ok(args.request_secret.length>=40);assert.equal(args.expected_revision,revision);state=args.next_payload;receipt={...args.operation_result,revision:++revision};return respond(receipt);}
     if(url.includes('api.openai.com')){
       assert.ok(!options.body.includes('UNTRUSTED_CLIENT_CONTEXT'));
       return respond({output:[{type:'function_call',name:'create_transaction',arguments:JSON.stringify({type:'income',title:'Shake',amount_reais:60,date:'2026-09-15',confirmed:true,schedule:'once',category:'Renda extra'})}]});

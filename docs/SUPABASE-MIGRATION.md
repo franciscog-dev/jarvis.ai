@@ -1,3 +1,16 @@
+# Atualização de 16/09 — acesso somente pela conta
+
+PIN e persistência financeira local foram removidos. Preferências e tokens de
+sessão podem permanecer no dispositivo. O cofre antigo só aparece como recuperação
+opcional, apenas para conta vazia, com download prévio disponível; é removido após
+salvamento bem-sucedido. Exportações atuais são JSON, sem novo PIN.
+
+Créditos e extras: consulte LAUNCH-AND-BILLING.md. A proposta da IA agora é cifrada
+e válida por nove minutos; reservas expiram em dez. A cobrança ocorre no commit.
+
+**As seções abaixo são histórico de implementação; descrições antigas de PIN,
+execução local e franquias mensais não representam mais o aplicativo atual.**
+
 # Atualização de 15/09 — confirmação e executor da IA
 
 A conta existente foi encontrada confirmada no Auth. A tela agora orienta entrar

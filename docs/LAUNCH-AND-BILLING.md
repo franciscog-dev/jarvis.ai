@@ -6,7 +6,10 @@
 - Onboarding em três etapas, campos opcionais, preservação do saldo existente,
   preferência visual e conclusão persistida na conta.
 - Teste Plus por sete dias, sem cartão, iniciado no servidor uma única vez.
-- Até 35 pedidos à IA durante o teste; 150/mês civil no Plus, 500 no Pro.
+- Essencial: 0 créditos/dia; Plus e teste: 2/dia; Pro: 5/dia.
+- Ação concluída: 1 crédito; consulta: 0,5. Renovação à meia-noite de Brasília.
+- Antecipação move amanhã para hoje; não é possível encadear no dia devedor.
+- Extras: R$1/crédito, pacotes de 1, 5 ou 10; não expiram, exigem plano ativo.
 - Franquia horária continua em 30 para reduzir picos. Essencial não inclui IA.
 - Após expirar, dados permanecem legíveis/exportáveis; alterações exigem assinatura.
 - Contas legadas mantêm a beta anterior até concluir o primeiro onboarding.
@@ -30,9 +33,13 @@ Stripe, infraestrutura e suporte, ainda sem dados de clientes pagantes.
 
 ## Stripe: implementação e bloqueios de ativação
 
-A conexão do plugin Stripe foi confirmada pelo usuário. Entretanto, suas operações
-não foram expostas no catálogo de ferramentas desta execução. Não foram criados
-produtos/preços/clientes/assinaturas na conta Stripe e nenhum pagamento foi realizado.
+A conta New business foi selecionada explicitamente para testes. Foram criados
+três produtos de assinatura, seis preços e um produto de créditos (R$1/unidade).
+Extras usam Payment Links fixos e a Edge Function `stripe-credits` no Supabase.
+O webhook valida assinatura, modo, pedido, link, moeda e valor antes de creditar.
+Duplicações não creditam duas vezes; reembolsos cumulativos removem os créditos.
+Segredo de assinatura: tabela privada, acessível somente pelo serviço. Nunca no Git.
+Nenhum pagamento completo foi realizado nesta execução. Nenhuma cobrança real.
 
 O servidor implementa checkout, portal e webhook com assinatura verificada pelo SDK.
 O redirecionamento de sucesso não concede acesso: a confirmação vem do webhook.
@@ -43,7 +50,7 @@ idempotência. Nenhum número de cartão passa pelo frontend/backend Jarvis.
 O teste grátis é interno, sem assinatura Stripe e sem renovação automática.
 Assinar durante o teste inicia cobrança imediata, informada na tela.
 
-Ainda não está habilitada cobrança. `BILLING_ENABLED` precisa ser `true` e todas as
+Assinaturas recorrentes ainda não estão habilitadas. `BILLING_ENABLED` precisa ser `true` e todas as
 configurações precisam existir para o checkout ser liberado. Não colocar essa flag
 em true até concluir o teste de webhook, portal, expiração e cancelamento.
 
@@ -78,7 +85,7 @@ CTA, preços anuais, onboarding, persistência e app. O preview local usa
 Testes de pagamento real, entrega de eventos e portal não foram realizados sem
 as credenciais/recursos da conta Stripe. Não confundir scaffold com cobrança ativa.
 
-Validação desta versão: 29 testes de regras/SQL passaram. Os nove cenários de
+Validação desta versão: testes de regras/SQL e assinatura de webhook passaram. Os onze cenários de
 navegador passaram (o cenário de landing foi repetido após corrigir o transbordamento
 dos anéis decorativos). Capturas mobile/desktop e onboarding foram inspecionadas.
 A migration foi aplicada no Supabase e os grants conferidos: authenticated somente
@@ -88,3 +95,16 @@ O advisor mantém avisos sobre RPCs SECURITY DEFINER intencionalmente autenticad
 e tabelas privadas sem políticas (acesso direto negado). A proteção contra senhas
 vazadas está desativada no Auth e deve ser configurada antes da abertura pública:
 https://supabase.com/docs/guides/auth/password-security#password-strength-and-leaked-password-protection
+
+## Créditos — manutenção
+
+A migração `20260916034551_daily_ai_credits.sql` implementa cotas em meios
+créditos inteiros. Uma reserva temporária precede a IA; resposta e segredo ficam
+em proposta cifrada. O commit cobra e salva atomicamente. Cancelamento, conflito
+e erro liberam a reserva. Propostas abandonadas expiram em dez minutos.
+
+O catálogo hospedado é configurado separadamente da migração; IDs de Stripe
+são específicos da conta e do modo. Nunca copiar registros test para live.
+Antes do lançamento pago, revisar a situação tributária e avaliar Stripe Tax;
+não habilitamos cálculo automático nem registros fiscais por suposição.
+Para faturamento por uso mais complexo, avaliar Metronome antes de expandir o ledger.

@@ -49,7 +49,7 @@ async function chat(request,env,auth){
   const length=Number(request.headers.get('content-length')||0);if(length>180000)return json({error:'Mensagem muito grande.'},413);
   let body;try{const raw=await request.text();if(raw.length>180000)return json({error:'Mensagem muito grande.'},413);body=JSON.parse(raw)}catch{return json({error:'Pedido inválido.'},400)}
   const message=String(body.message||'').trim();if(!message||message.length>2000)return json({error:'Escreva uma mensagem de até 2.000 caracteres.'},400);
-  if(!await rpc(auth,'consume_ai_request'))return json({error:'Seu limite de IA foi atingido ou seu acesso não está ativo. Confira seu plano em Ajustes.'},429);
+
   const [workspace]=await rpc(auth,'open_personal_workspace');
   if(!workspace)return json({error:'Seu espaço não está disponível.'},409);
   validateWorkspace(workspace.payload);
@@ -57,35 +57,50 @@ async function chat(request,env,auth){
   const context=financialContext(workspace.payload);
   const instructions=buildJarvisInstructions(context);
   const input=[{role:'developer',content:instructions},...history.slice(0,-1),{role:'user',content:message}];
-  let upstream;
-  try{upstream=await fetch('https://api.openai.com/v1/responses',{method:'POST',headers:{authorization:`Bearer ${env.OPENAI_API_KEY}`,'content-type':'application/json'},body:JSON.stringify({model:env.OPENAI_MODEL||'gpt-5.4-mini',input,tools:TOOLS,tool_choice:'auto',parallel_tool_calls:true,max_output_tokens:700,store:false})})}catch{return json({error:'Não foi possível alcançar o serviço de IA.'},502)}
-  const response=await upstream.json().catch(()=>({}));
-  if(!upstream.ok)return json({error:response.error?.message||'A OpenAI recusou a solicitação.'},upstream.status===429?429:502);
-  const actions=(response.output||[]).filter(item=>item.type==='function_call').map(item=>{let args={};try{args=JSON.parse(item.arguments||'{}')}catch{}return {name:item.name,arguments:args}}).slice(0,20);
-  const plan={id:crypto.randomUUID(),userId:auth.user.id,revision:workspace.revision,expires:Date.now()+600000,actions,text:outputText(response)};
-  return json({text:plan.text,actions,requiresConfirmation:requiresConfirmation(actions),approval:await signPlan(plan,env.OPENAI_API_KEY)});
+  const id=crypto.randomUUID(),requestSecret=crypto.randomUUID()+crypto.randomUUID();
+  const reserved=await rpc(auth,'reserve_ai_credit',{request_id:id,request_secret:requestSecret});
+  if(!reserved)return json({error:'Seus créditos acabaram ou o plano não está ativo. Confira Créditos da IA para antecipar amanhã ou comprar extras.'},429);
+  try{
+    const upstream=await fetch('https://api.openai.com/v1/responses',{method:'POST',headers:{authorization:`Bearer ${env.OPENAI_API_KEY}`,'content-type':'application/json'},body:JSON.stringify({model:env.OPENAI_MODEL||'gpt-5.4-mini',input,tools:TOOLS,tool_choice:'auto',parallel_tool_calls:true,max_output_tokens:1000,store:false})});
+    const response=await upstream.json().catch(()=>({}));
+    if(!upstream.ok)throw Error('O serviço de IA não conseguiu responder. Nenhum crédito foi consumido.');
+    const actions=(response.output||[]).filter(item=>item.type==='function_call').map(item=>({name:item.name,arguments:JSON.parse(item.arguments||'{}')}));
+    if(actions.length>20)throw Error('Divida este pedido em partes menores. Nenhum crédito foi consumido.');
+    const costUnits=actions.length?2:1;
+    if(costUnits>reserved)throw Error('Esta conversa precisa de 1 crédito. Você ainda pode fazer uma consulta por 0,5 crédito ou adicionar créditos.');
+    const plan={id,userId:auth.user.id,revision:workspace.revision,expires:Date.now()+9*60000,actions,text:outputText(response),requestSecret,costUnits};
+    if(!actions.length&&!plan.text)throw Error('A IA não retornou uma resposta. Nenhum crédito foi consumido.');
+    return json({text:'',actions,creditsCost:costUnits/2,requiresConfirmation:requiresConfirmation(actions),approval:await signPlan(plan,env.OPENAI_API_KEY)});
+  }catch(error){
+    await rpc(auth,'release_ai_credit',{request_id:id,request_secret:requestSecret}).catch(()=>{});
+    return json({error:error.message||'A IA está indisponível. Nenhum crédito foi consumido.'},503);
+  }
 }
 
 async function execute(request,env,auth){
   if(!env.OPENAI_API_KEY)return json({error:'IA indisponível.'},503);
   let body,plan;
   try{const raw=await request.text();if(raw.length>150000)return json({error:'Pedido muito grande.'},413);body=JSON.parse(raw);plan=await verifyPlan(body.approval,auth.user.id,env.OPENAI_API_KEY)}catch{return json({error:'Plano inválido ou expirado. Envie o pedido novamente.'},400)}
-  if(requiresConfirmation(plan.actions)&&body.confirmed!==true)return json({error:'Confirme este plano antes de executar.'},409);
+  if(new URL(request.url).pathname!=='/api/cancel'&&requiresConfirmation(plan.actions)&&body.confirmed!==true)return json({error:'Confirme este plano antes de executar.'},409);
+  const release=()=>rpc(auth,'release_ai_credit',{request_id:plan.id,request_secret:plan.requestSecret});
+  if(new URL(request.url).pathname==='/api/cancel'){await release();return json({canceled:true});}
+  try{
   const receipt=await rpc(auth,'get_ai_receipt',{operation_id:plan.id});
   if(receipt)return json(receipt);
   const [workspace]=await rpc(auth,'open_personal_workspace');
-  if(workspace.revision!==plan.revision)return json({error:'Seus dados mudaram. Atualize e envie o pedido novamente.'},409);
+  if(workspace.revision!==plan.revision){await release();return json({error:'Seus dados mudaram. Atualize e envie o pedido novamente.'},409);}
   const next=structuredClone(workspace.payload),results=[];
   for(const action of plan.actions){
     const result=executeAction(next,action,{addMonths});
-    if(!result.ok)return json({error:'Nenhuma alteração foi salva: '+result.error},422);
+    if(!result.ok){await release();return json({error:'Nenhuma alteração foi salva: '+result.error},422);}
     results.push({name:action.name,title:action.arguments?.title||''});
   }
   validateWorkspace(next);
   const reply=results.length?'Concluído. '+results.map(r=>r.title?`“${r.title}”: alteração salva.`:'Alteração salva.').join(' '):plan.text||'Preciso de mais detalhes para ajudar.';
   next.chat.push({id:crypto.randomUUID(),role:'assistant',text:reply,at:new Date().toISOString()});next.chat=next.chat.slice(-80);
-  const result=await rpc(auth,'commit_ai_operation',{operation_id:plan.id,expected_revision:plan.revision,next_payload:next,operation_result:{text:reply,completed:true}});
+  const result=await rpc(auth,'commit_metered_ai_operation',{operation_id:plan.id,request_secret:plan.requestSecret,cost_units:plan.costUnits,expected_revision:plan.revision,next_payload:next,operation_result:{text:reply,completed:true}});
   return json(result);
+  }catch(error){await release().catch(()=>{});throw error;}
 }
 
 function serve(pathname){
@@ -98,7 +113,7 @@ function serve(pathname){
 export default {async fetch(request,env){
   const url=new URL(request.url);
   if(url.pathname.startsWith('/api/billing/'))return billing(request,env);
-  if(['/api/chat','/api/execute'].includes(url.pathname)){
+  if(['/api/chat','/api/execute','/api/cancel'].includes(url.pathname)){
     if(request.method!=='POST')return json({error:'Método não permitido.'},405);
     try{
       const auth=await authenticate(request);

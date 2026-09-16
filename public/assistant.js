@@ -1,3 +1,4 @@
+import {mountCreditSummary} from './credits.js';
 import {executeAction} from './actions.js';
 import {validDate, cents} from './validation.js';
 let panelOpen=false;
@@ -19,53 +20,6 @@ const esc=value=>String(value??'').replace(/[&<>"']/g,char=>({"&":"&amp;","<":"&
 const uid=()=>crypto.randomUUID();
 const formatStamp=stamp=>new Date(stamp).toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'});
 const reminderWhen=r=>new Date(`${r.date}T${r.time||'09:00'}:00`);
-
-function compactContext(data,api){
-  const slimTransaction=t=>({id:t.id,title:t.title,value:t.amount/100,type:t.type,date:t.date,status:t.done?'confirmed':'pending',category:t.category});
-  const slimDebt=d=>({id:d.id,title:d.title,value:d.amount/100,owner:d.owner,urgency:d.urgency,due_date:d.dueDate||null,status:d.done?'paid':'open'});
-  const slimReminder=r=>({id:r.id,title:r.title,date:r.date,time:r.time||null,status:r.done?'done':'open'});
-  return {
-    today:api.today(),
-    opening_balance:data.opening/100,
-    transactions:data.transactions.slice(-120).map(slimTransaction),
-    debts:data.debts.slice(-80).map(slimDebt),
-    reminders:data.reminders.slice(-80).map(slimReminder),
-    budgets:data.budgets,
-    daily_shake:{...data.settings.dailyShake,amount:data.settings.dailyShake.amount/100}
-  };
-}
-
-function actionLabel(action,result,api){
-  const a=action.arguments||{};
-  if(!result.ok)return `Não consegui executar ${action.name}: ${result.error}`;
-  if(action.name==='create_transaction')return `${a.type==='income'?'Receita':'Despesa'} “${a.title}” lançada por ${api.money(cents(a.amount_reais))}.`;
-  if(action.name==='create_debt')return `Dívida “${a.title}” cadastrada por ${api.money(cents(a.amount_reais))}.`;
-  if(action.name==='create_reminder')return `Lembrete “${a.title}” marcado para ${new Date(a.date+'T12:00:00').toLocaleDateString('pt-BR')}${a.time?' às '+a.time:''}.`;
-  if(action.name==='update_daily_shake')return `Diária Shake configurada em ${api.money(cents(a.amount_reais))}, de segunda a sábado.`;
-  if(action.name==='set_budget')return `Limite de ${a.category} definido em ${api.money(cents(a.amount_reais))}.`;
-  if(action.name==='set_opening_balance')return `Saldo inicial atualizado para ${api.money(cents(a.amount_reais))}.`;
-  if(action.name.startsWith('update_'))return 'Dados atualizados.';
-  if(action.name.startsWith('delete_'))return 'Item excluído como você pediu.';
-  if(action.name.startsWith('mark_')||action.name==='complete_reminder')return 'Status atualizado.';
-  return 'Ação concluída.';
-}
-
-const COMPLETION_ASIDES=[
-  'Os números continuam sem opinião, uma qualidade bastante útil.',
-  'Organização concluída. O caos financeiro perdeu mais uma pequena batalha.',
-  'Tudo em ordem — uma ocorrência rara o bastante para ser apreciada.'
-];
-
-function completionReply(results,api,messageCount){
-  const successful=results.filter(item=>item.result.ok);
-  const failed=results.filter(item=>!item.result.ok);
-  let reply=successful.length?`Concluído. ${successful.map(item=>actionLabel(item.action,item.result,api)).join(' ')}`:'Não concluí a alteração.';
-  if(failed.length)reply+=` ${failed.map(item=>actionLabel(item.action,item.result,api)).join(' ')}`;
-  if(successful.length&&failed.length===0&&messageCount%4===0){
-    reply+=` ${COMPLETION_ASIDES[messageCount%COMPLETION_ASIDES.length]}`;
-  }
-  return reply;
-}
 
 function dueReminders(data,api){
   const now=new Date();
@@ -99,7 +53,7 @@ async function sendMessage(text,api){
   try{
     await api.persist(next);api.render();
     const current=api.getData();
-    const response=await fetch('/api/chat',{method:'POST',signal,headers:{'content-type':'application/json',...(api.authHeaders?await api.authHeaders():{})},body:JSON.stringify({message:clean,history:current.chat.slice(-12).map(({role,text})=>({role,text})),context:compactContext(current,api)})});
+    const response=await fetch('/api/chat',{method:'POST',signal,headers:{'content-type':'application/json',...(api.authHeaders?await api.authHeaders():{})},body:JSON.stringify({message:clean})});
     const payload=await response.json().catch(()=>({error:'O serviço de IA está indisponível agora.'}));
     if(!response.ok)throw Error(payload.error||'O serviço de IA não respondeu.');
     if(requestGeneration!==generation||!api.getData())return;
@@ -107,7 +61,7 @@ async function sendMessage(text,api){
       const labels={create_transaction:'Criar lançamento',update_transaction:'Editar lançamento',delete_transaction:'Excluir lançamento',mark_transaction_status:'Alterar situação do lançamento',create_debt:'Criar dívida',update_debt:'Editar dívida',delete_debt:'Excluir dívida',mark_debt_status:'Alterar situação da dívida',create_reminder:'Criar lembrete',delete_reminder:'Excluir lembrete',complete_reminder:'Concluir lembrete',update_daily_shake:'Configurar Diária Shake',set_budget:'Alterar limite',set_opening_balance:'Alterar saldo inicial'};
       const descriptions=(payload.actions||[]).map(a=>`${labels[a.name]||'Alterar dados'}${a.arguments?.title?' · '+a.arguments.title:''}${a.arguments?.amount_reais!==undefined?' · '+api.money(Math.round(a.arguments.amount_reais*100)):''}${a.arguments?.count?' · '+a.arguments.count+' meses/parcelas':''}${a.arguments?.scope==='series'?' · toda a série':''}`).join('\n');
       const confirmed=!payload.requiresConfirmation||window.confirm('Confirmar estas alterações?\n'+descriptions);
-      if(!confirmed){api.toast('Alterações canceladas.');return;}
+      if(!confirmed){await fetch('/api/cancel',{method:'POST',headers:{'content-type':'application/json',...await api.authHeaders()},body:JSON.stringify({approval:payload.approval})});api.toast('Alterações canceladas. Nenhum crédito consumido.');return;}
       const result=await fetch('/api/execute',{method:'POST',signal,headers:{'content-type':'application/json',...await api.authHeaders()},body:JSON.stringify({approval:payload.approval,confirmed})});
       const completed=await result.json();if(!result.ok)throw Error(completed.error||'A operação não foi concluída.');
       if(requestGeneration!==generation)return;
@@ -129,8 +83,10 @@ export function mountJarvisAssistant(api){
   reminderTimer=setInterval(()=>{const current=api.getData();if(current)dueReminders(current,api)},15000);
   const openCount=data.reminders.filter(r=>!r.done).length;
   const layer=document.createElement('div');layer.className='jarvis-layer';
-  layer.innerHTML=`<button class="jarvis-orb" aria-label="Conversar com Jarvis" aria-expanded="${panelOpen}"><span class="orb-rings"></span><span class="orb-core">J</span>${openCount?`<b>${openCount}</b>`:''}</button><section class="jarvis-panel ${panelOpen?'is-open':''}" aria-label="Assistente Jarvis"><header><div class="jarvis-status"><span class="reactor-mini">J</span><div><strong>Jarvis</strong><small>Seu assistente financeiro</small></div></div><button class="jarvis-close" aria-label="Fechar">×</button></header><nav class="jarvis-tabs"><button data-jarvis-tab="chat" class="${panelTab==='chat'?'active':''}">Conversa</button><button data-jarvis-tab="reminders" class="${panelTab==='reminders'?'active':''}">Lembretes ${openCount?`<span>${openCount}</span>`:''}</button></nav><div class="jarvis-body">${panelTab==='chat'?`<div class="chat-messages">${renderMessages(data)}</div>`:renderReminderList(data)}</div>${panelTab==='chat'?`<form class="chat-input"><textarea rows="1" maxlength="2000" placeholder="Mensagem para o Jarvis" aria-label="Mensagem" ${waiting?'disabled':''}></textarea><button aria-label="Enviar" ${waiting?'disabled':''}>➤</button></form>`:''}<p class="ai-note">A IA pode errar. Confira valores importantes. Dados enviados são limitados ao necessário para responder.</p></section>`;
+  layer.innerHTML=`<button class="jarvis-orb" aria-label="Conversar com Jarvis" aria-expanded="${panelOpen}"><span class="orb-rings"></span><span class="orb-core">J</span>${openCount?`<b>${openCount}</b>`:''}</button><section class="jarvis-panel ${panelOpen?'is-open':''}" aria-label="Assistente Jarvis"><header><div class="jarvis-status"><span class="reactor-mini">J</span><div><strong>Jarvis</strong><small>Seu assistente financeiro</small></div></div><button class="jarvis-close" aria-label="Fechar">×</button></header><nav class="jarvis-tabs"><button data-jarvis-tab="chat" class="${panelTab==='chat'?'active':''}">Conversa</button><button data-jarvis-tab="reminders" class="${panelTab==='reminders'?'active':''}">Lembretes ${openCount?`<span>${openCount}</span>`:''}</button></nav><button class="chat-credits" type="button">Ver créditos da IA</button><div class="jarvis-body">${panelTab==='chat'?`<div class="chat-messages">${renderMessages(data)}</div>`:renderReminderList(data)}</div>${panelTab==='chat'?`<form class="chat-input"><textarea rows="1" maxlength="2000" placeholder="Mensagem para o Jarvis" aria-label="Mensagem" ${waiting?'disabled':''}></textarea><button aria-label="Enviar" ${waiting?'disabled':''}>➤</button></form>`:''}<p class="ai-note">A IA pode errar. Confira valores importantes. Dados enviados são limitados ao necessário para responder.</p></section>`;
   document.body.appendChild(layer);
+  if(panelOpen)mountCreditSummary(layer.querySelector('.chat-credits'));
+  else layer.querySelector('.chat-credits').onclick=()=>import('./credits.js').then(m=>m.openCredits());
   layer.querySelector('.jarvis-orb').onclick=()=>{panelOpen=!panelOpen;mountJarvisAssistant(api)};
   layer.querySelector('.jarvis-close').onclick=()=>{panelOpen=false;mountJarvisAssistant(api)};
   layer.querySelectorAll('[data-jarvis-tab]').forEach(button=>button.onclick=()=>{panelTab=button.dataset.jarvisTab;mountJarvisAssistant(api)});

@@ -4,7 +4,7 @@ import Stripe from 'stripe';
 import {plans} from '../public/plans.js';
 const key=process.env.STRIPE_SECRET_KEY;
 if(!key)throw Error('Configure STRIPE_SECRET_KEY in this secure shell.');
-if(!key.startsWith('sk_test_')&&process.env.JARVIS_ALLOW_LIVE_SETUP!=='true')throw Error('Use a test key first. Live setup requires JARVIS_ALLOW_LIVE_SETUP=true.');
+if(!/^([sr]k)_test_/.test(key)&&process.env.JARVIS_ALLOW_LIVE_SETUP!=='true')throw Error('Use a test key first. Live setup requires JARVIS_ALLOW_LIVE_SETUP=true.');
 const stripe=new Stripe(key);
 const products=await stripe.products.list({active:true,limit:100});
 for(const plan of plans){

@@ -1,15 +1,34 @@
 import {test, expect} from '@playwright/test';
 
+async function cloudLogin(page){
+ const user={id:'00000000-0000-4000-8000-000000000050',email:'qa@example.invalid',email_confirmed_at:new Date().toISOString(),aud:'authenticated',app_metadata:{},user_metadata:{}};
+ const token=[{alg:'HS256'},{sub:user.id,exp:Math.floor(Date.now()/1000)+3600},'test'].map(x=>Buffer.from(JSON.stringify(x)).toString('base64url')).join('.');
+ const session={access_token:token,refresh_token:'qa-refresh',token_type:'bearer',expires_in:3600,user};
+ let payload={transactions:[],debts:[],reminders:[],chat:[],budgets:{},opening:0,settings:{onboarding:{version:1},dailyShake:{enabled:false,amount:6000,startDate:'2026-09-01',endDate:'',holidays:[]}}},revision=0,advanced=false;
+ await page.route('https://slpsmklvdvibbtqbedxm.supabase.co/**',async route=>{
+  const path=new URL(route.request().url()).pathname;let body={},status=200;
+  if(path.endsWith('/token'))body=session;else if(path.endsWith('/user'))body=user;else if(path.endsWith('/open_personal_workspace'))body=[{payload,revision}];
+  else if(path.endsWith('/save_personal_workspace')){payload=route.request().postDataJSON().next_payload;body=++revision;}
+  else if(path.endsWith('/billing_accounts'))body={plan:'plus',status:'trialing',trial_ends_at:new Date(Date.now()+604800000).toISOString()};
+  else if(path.endsWith('/get_ai_credit_balance')||path.endsWith('/advance_ai_day')){if(path.endsWith('/advance_ai_day'))advanced=true;body={active:true,daily:advanced?4:2,purchased:0,allowance:2,advanced:advanced?2:0,owedToday:0,tomorrow:advanced?0:2,canAdvance:!advanced};}
+  else if(path.endsWith('/credit_packages'))body=[{credits:1,amount_cents:100,livemode:false},{credits:5,amount_cents:500,livemode:false}];
+  else if(path.endsWith('/logout')){status=204;body=null;}
+  await route.fulfill({status,contentType:'application/json',body:body===null?'':JSON.stringify(body)});
+ });
+ await page.route('**/api/billing/config',r=>r.fulfill({json:{enabled:false}}));
+ await page.goto('http://127.0.0.1:5173/app');
+ await expect(page.locator('#useLocal')).toHaveCount(0);await expect(page.locator('[name=pin]')).toHaveCount(0);
+ await page.locator('[name=email]').fill(user.email);await page.locator('[name=password]').fill('test-password');await page.locator('#authForm button[type=submit]').click();
+ await expect(page.locator('main')).toBeVisible();
+}
+
+
 for (const width of [360,390,430]) {
   test(`mobile workspace fits ${width}px and keeps actions usable`, async ({page}) => {
     await page.setViewportSize({width,height:844});
     const errors=[];
     page.on('pageerror',e=>errors.push(e.message));
-    await page.goto('http://127.0.0.1:5173/app');
-    await page.locator('#useLocal').click();
-    await page.locator('[name=pin]').fill('123456');
-    await page.locator('[name=confirm]').fill('123456');
-    await page.locator('#unlock button[type=submit], #unlock .lock-submit').click();
+    await cloudLogin(page);
     await expect(page.locator('main')).toBeVisible();
     await expect(page.locator('aside nav button:visible')).toHaveCount(5);
     expect(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth)).toBe(true);
@@ -34,7 +53,7 @@ for (const width of [360,390,430]) {
     expect(panel.height).toBe(844);
     await page.locator('.jarvis-close').click();
     await page.locator('#lock').click();
-    await expect(page.locator('#unlock')).toBeVisible();
+    await expect(page.locator('#authForm')).toBeVisible();
     await expect(page.locator('.jarvis-layer')).toHaveCount(0);
     expect(errors).toEqual([]);
   });
@@ -42,10 +61,7 @@ for (const width of [360,390,430]) {
 
 test('receita, parcelamento, dívida e lembrete permanecem após recarregar',async({page})=>{
   await page.setViewportSize({width:390,height:844});
-  await page.goto('http://127.0.0.1:5173/app');
-    await page.locator('#useLocal').click();
-  await page.locator('[name=pin]').fill('123456');await page.locator('[name=confirm]').fill('123456');
-  await page.locator('.lock-submit').click();await expect(page.locator('main')).toBeVisible();
+  await cloudLogin(page);
   await page.locator('#new').click();
   await page.locator('#entry [name=title]').fill('Receita de teste');
   await page.locator('#entry [name=type]').selectOption('income');
@@ -73,10 +89,7 @@ test('receita, parcelamento, dívida e lembrete permanecem após recarregar',asy
 
 test('estilos são selecionáveis, persistentes e cabem no celular nos dois temas',async({page})=>{
   await page.setViewportSize({width:390,height:844});
-  await page.goto('http://127.0.0.1:5173/app');
-  await page.screenshot({path:'test-results/auth-mobile.png',fullPage:true});
-  await page.locator('#useLocal').click();
-  await page.locator('[name=pin]').fill('123456');await page.locator('[name=confirm]').fill('123456');await page.locator('.lock-submit').click();
+  await cloudLogin(page);
   for(const style of ['jarvis','glass','material']){
     await page.locator('aside [data-view=settings]').click();
     await page.locator(`[name=design][value=${style}]`).check();
@@ -126,9 +139,9 @@ test('conta carrega, salva na nuvem, avisa conflito e encerra a sessão',async({
     const b64=b=>btoa(String.fromCharCode(...new Uint8Array(b)));
     const enc=JSON.stringify({v:1,salt:b64(salt),iv:b64(iv),cipher:b64(cipher)});localStorage.setItem('mesclaro-v1',enc);return enc;
   });
-  await page.locator('aside [data-view=settings]').click();await page.locator('#cloudImport').click();await page.locator('#cloudTransfer [name=pin]').fill('123456');await page.locator('#cloudTransfer button.primary').click();
+  await page.locator('aside [data-view=settings]').click();await page.locator('.legacy-recovery summary').click();await page.locator('#recoverLegacy').click();await page.locator('dialog [name=pin]').fill('123456');await page.locator('dialog button.primary').click();
   await expect(page.locator('dialog')).not.toBeVisible();expect(payload.reminders[0].title).toBe('Lembrete importado');
-  expect(await page.evaluate(()=>localStorage.getItem('mesclaro-v1'))).toBe(vault);
+  expect(await page.evaluate(()=>localStorage.getItem('mesclaro-v1'))).toBe(null);
   await page.locator('aside [data-view=overview]').click();
 
   await page.locator('#new').click();await page.locator('#entry [name=title]').fill('Receita sincronizada');await page.locator('#entry [name=type]').selectOption('income');await page.locator('#entry [name=amount]').fill('60');await page.locator('#entry [name=done]').check();await page.locator('#entry button.primary').click();
@@ -139,7 +152,7 @@ test('conta carrega, salva na nuvem, avisa conflito e encerra a sessão',async({
   await page.locator('[data-close]').first().click();await page.locator('aside [data-view=settings]').click();
   await expect(page.locator('#content')).toContainText(user.email);await page.locator('#accountLogout').click();
   await expect(page.locator('#authForm')).toBeVisible();await expect(page.locator('main')).toHaveCount(0);
-  expect(await page.evaluate(()=>localStorage.getItem('mesclaro-v1'))).toBe(vault);
+  expect(await page.evaluate(()=>localStorage.getItem('mesclaro-v1'))).toBe(null);
 });
 
 test('cadastro valida senha, confirma email e recuperação permite nova senha',async({page})=>{
@@ -195,4 +208,24 @@ test('first login opens onboarding, saves preferences and skips it on subsequent
  await page.locator('[name=theme][value=light]').check();await page.screenshot({path:'test-results/onboarding-mobile.png',fullPage:true});
  await page.locator('#onboardForm button[type=submit]').click();await expect(page.locator('.balance .amount')).toHaveText('R$ 1.250,50');expect(calls).toBe(1);
  await page.reload();await expect(page.locator('.balance .amount')).toHaveText('R$ 1.250,50');await expect(page.locator('.onboarding')).toHaveCount(0);expect(calls).toBe(1);
+});
+
+
+test('credits display daily balance and require confirmation before borrowing tomorrow',async({page})=>{
+ await page.setViewportSize({width:390,height:844});await cloudLogin(page);
+ await page.locator('.jarvis-orb').click();await page.locator('.chat-credits').click();
+ await expect(page.locator('#creditsDialog')).toContainText('0,5');
+ await expect(page.locator('#creditsDialog')).toContainText('Nenhuma cobrança real');
+ await page.locator('#advanceCredit').click();await expect(page.locator('#creditsDialog')).toContainText('Amanhã sua cota diária será zero');
+ await page.locator('#confirmAdvance').click();await expect(page.locator('#advanceCredit')).toBeDisabled();
+ await expect(page.locator('#creditsDialog')).toContainText('Você já trouxe a cota de amanhã');
+ await page.screenshot({path:'test-results/credits-mobile.png',fullPage:true});
+ expect(await page.evaluate(()=>localStorage.getItem('mesclaro-v1'))).toBe(null);
+});
+
+test('landing animations can be paused and respect reduced motion',async({page})=>{
+ await page.emulateMedia({reducedMotion:'no-preference'});await page.goto('http://127.0.0.1:5173');
+ await expect(page.locator('html')).toHaveClass(/motion-on/);
+ await page.locator('.motion-toggle').click();await expect(page.locator('html')).toHaveClass(/effects-paused/);
+ await page.emulateMedia({reducedMotion:'reduce'});await expect(page.locator('.motion-toggle')).toHaveAttribute('aria-pressed','true');
 });

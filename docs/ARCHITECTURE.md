@@ -1,35 +1,30 @@
 # Arquitetura do Jarvis
 
-## Visão geral
+A interface usa módulos JavaScript. Valores financeiros são inteiros em centavos.
+Supabase Auth identifica a conta; o estado financeiro fica em `personal_workspaces`,
+um documento por usuário com RLS e controle de revisão. As tabelas normalizadas
+estão preparadas, mas o adaptador e o compartilhamento familiar continuam pendentes.
 
-O Jarvis é um aplicativo web sem framework. Os dados financeiros são mantidos em centavos, criptografados no navegador e enviados ao servidor apenas em um resumo necessário para cada conversa.
+| Área | Arquivo |
+| --- | --- |
+| Navegação e formulários | public/app.js |
+| Conta e persistência Supabase | public/cloud.js |
+| Chat e lembretes | public/assistant.js |
+| Regras puras de ações | public/actions.js |
+| Créditos e compras | public/credits.js |
+| Personalidade | server/prompt.js |
+| Executor autenticado da IA | server/worker.js |
+| Propostas cifradas e temporárias | server/approvals.js |
+| Webhook de extras | supabase/functions/stripe-credits |
 
-| Área | Arquivo | Responsabilidade |
-| --- | --- | --- |
-| Interface e estado | `public/app.js` | PIN, sessão, navegação, formulários e persistência local |
-| Assistente | `public/assistant.js` | Chat, lembretes, validação e execução local das ações da IA |
-| Gráficos | `public/month-chart.js` | Cálculos puros e SVG dos gráficos mensais |
-| Personalidade | `server/prompt.js` | Tom, método financeiro, limites e segurança do Jarvis |
-| API | `server/worker.js` | Validação HTTP, ferramentas da IA, chamada à Responses API e arquivos estáticos |
-| Build | `scripts/build.mjs` | Empacota os arquivos públicos no Worker e gera `dist/` |
+O servidor autentica o JWT, lê o contexto sob RLS e reserva créditos. A OpenAI
+retorna ferramentas estruturadas. O executor valida o lote e salva estado, recibo
+e consumo na mesma transação. Repetir uma proposta já executada recupera o recibo.
+Consultas custam meio crédito; ações concluídas custam um por conversa.
 
-## Fluxo do chat
+O navegador guarda somente sessão/preferências. O módulo legacy-recovery lê o
+cofre antigo apenas sob pedido explícito; remove-o somente após importação salva.
+As chaves OpenAI, Supabase de serviço e assinatura Stripe nunca vão ao frontend.
+O PIN não participa do acesso atual. Exportações atuais são JSON sem criptografia.
 
-1. O navegador envia a mensagem e um contexto financeiro reduzido para `/api/chat`.
-2. O Worker adiciona as instruções do Jarvis e consulta a OpenAI.
-3. Respostas informativas voltam como texto. Pedidos de alteração voltam como ações estruturadas.
-4. O navegador valida cada ação, altera uma cópia dos dados e só então salva o cofre criptografado.
-
-O modelo nunca escreve diretamente no armazenamento. Exclusões exigem intenção explícita no prompt e um ID já presente no contexto.
-
-## Dados e segurança
-
-- Valores monetários usam inteiros em centavos.
-- O cofre usa AES-GCM derivado do PIN e fica no `localStorage`.
-- A chave da OpenAI existe apenas no ambiente do servidor.
-- `.env`, `.env.*`, `dist/` e dados de execução não devem ser enviados ao GitHub.
-- O PIN local não substitui autenticação de usuário quando o Supabase for conectado.
-
-## Próxima evolução recomendada
-
-Antes de transformar em APK, separar gradualmente `public/app.js` em módulos de cofre, estado, lançamentos e telas. Ao conectar o Supabase, usar autenticação e políticas RLS por usuário; não enviar a chave de serviço ao navegador.
+Leia LAUNCH-AND-BILLING.md e SUPABASE-MIGRATION.md para limitações da beta.
