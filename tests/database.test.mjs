@@ -283,3 +283,19 @@ test('Stripe credits require server confirmation, correct order and deduplicate 
  const other=await creditUser();assert.equal((await balance(other)).purchased,0);
  await assert.rejects(asUser(id,tx=>tx.query('select public.stripe_credit_webhook_configuration()')),/permission denied/);
 });
+
+test('conversational onboarding atomically saves the plan, preserves records and never renews a trial',async()=>{
+ const user=viewer;
+ const plan={version:1,income:300000,incomeKind:'fixed',scope:'personal',timing:'Dia 5',fixed:[{title:'Aluguel',amount:90000,category:'Moradia',day:10,essential:true}],variable:50000,annual:120000,debtMonthly:0,overdue:'no',reserve:100000,goal:'organize',percentages:{needs:50,wants:30,future:20}};
+ const initial=await asUser(user,tx=>one(tx,'select * from public.open_personal_workspace()'));
+ const call=(p,rev)=>asUser(user,tx=>tx.query('select public.complete_financial_onboarding($1,$2,$3,$4,$5)',['Teste','organize',5000,p,rev]));
+ await assert.rejects(call({...plan,percentages:{needs:70,wants:30,future:20}},initial.revision),/100/);
+ await call(plan,initial.revision);
+ const state=await asUser(user,tx=>one(tx,'select * from public.open_personal_workspace()'));
+ assert.deepEqual(state.payload.settings.financialPlan,plan);assert.deepEqual(state.payload.transactions,initial.payload.transactions);
+ const billing=await asUser(user,tx=>one(tx,'select trial_ends_at from public.billing_accounts'));
+ await assert.rejects(call(plan,initial.revision),/Workspace changed/);
+ await call({...plan,income:400000},state.revision);
+ assert.deepEqual((await asUser(user,tx=>one(tx,'select trial_ends_at from public.billing_accounts'))).trial_ends_at,billing.trial_ends_at);
+ await assert.rejects(asUser(null,tx=>tx.query('select public.complete_financial_onboarding($1,$2,$3,$4,$5)',['X','organize',0,plan,0]),'anon'),/permission denied/);
+});

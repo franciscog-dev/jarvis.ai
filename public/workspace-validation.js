@@ -1,3 +1,4 @@
+import {validatePlan} from './financial-plan.js';
 import {validDate} from './validation.js';
 const object=x=>x!==null&&typeof x==='object'&&!Array.isArray(x);
 const identifier=x=>typeof x==='string'&&/^[\da-f]{8}-[\da-f]{4}-[\da-f]{4}-[\da-f]{4}-[\da-f]{12}$/i.test(x);
@@ -27,6 +28,7 @@ export function validateWorkspace(data){
     if(!/^\d{4}-(0[1-9]|1[0-2])$/.test(month)||!object(limits))invalid();
     for(const [name,value] of Object.entries(limits))if(!string(name)||!Number.isSafeInteger(value)||value<0)invalid();
   }
+  if(data.settings.financialPlan)validatePlan(data.settings.financialPlan);
   const shake=data.settings.dailyShake;
   if(!object(shake)||!amount(shake.amount)||!validDate(shake.startDate)||(shake.endDate&&!validDate(shake.endDate))||!Array.isArray(shake.holidays)||shake.holidays.some(d=>!validDate(d)))invalid();
   return data;

@@ -10,6 +10,7 @@ export function financialContext(data){
     transactions:data.transactions.slice(-120).map(t=>({id:t.id,title:t.title,value:t.amount/100,type:t.type,date:t.date,status:t.done?'confirmed':'pending',category:t.category})),
     debts:data.debts.slice(-80).map(d=>({id:d.id,title:d.title,value:d.amount/100,owner:d.owner,urgency:d.urgency,due_date:d.dueDate||null,status:d.done?'paid':'open'})),
     reminders:data.reminders.slice(-80).map(r=>({id:r.id,title:r.title,date:r.date,time:r.time||null,status:r.done?'done':'open'})),
+    planning_estimates_in_cents:data.settings.financialPlan||null,
     budgets:data.budgets,daily_shake:{...data.settings.dailyShake,amount:data.settings.dailyShake.amount/100}
   };
 }

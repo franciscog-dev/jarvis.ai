@@ -5,7 +5,8 @@ Aplicativo web pessoal para controle financeiro, contas a pagar, dívidas, proje
 ## Recursos
 
 - landing page responsiva com demonstração e comparação mensal/anual;
-- cadastro por e-mail, onboarding e teste Plus por sete dias sem cartão;
+- cadastro por e-mail, onboarding em conversa guiada e teste Plus por sete dias sem cartão;
+- planejamento por porcentagens da renda, adaptado às despesas e editável;
 - receitas e despesas, inclusive lançamentos anteriores;
 - recorrências mensais e compras parceladas;
 - controle de dívidas por responsável e urgência;
@@ -51,3 +52,5 @@ Os extras usam Payment Links e webhook Supabase em modo de teste. Assinaturas e
 portal continuam desativados até configurar as credenciais e validar o fluxo completo.
 Veja [Lançamento e cobrança](docs/LAUNCH-AND-BILLING.md) para preços propostos,
 franquias, variáveis necessárias e limitações desta beta privada.
+
+Veja [Planejamento e conversa inicial](docs/FINANCIAL-ONBOARDING.md) para as perguntas, fontes e regras de cálculo.

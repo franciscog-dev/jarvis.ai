@@ -12,6 +12,7 @@ export const supabase=createClient(SUPABASE_URL,SUPABASE_KEY,{auth:{storage,stor
 let workspace=null, account=null, recovery=location.hash.includes('type=recovery'), changed=()=>{};
 export const isCloud=()=>!!account;
 export const currentAccount=()=>account;
+export const workspaceRevision=()=>workspace?.revision;
 export function onAccountEnded(callback){changed=callback;}
 export async function authHeaders(){const {data:{session},error}=await supabase.auth.getSession();if(error||!session)throw Error('Entre na sua conta para usar o Jarvis.');return {authorization:`Bearer ${session.access_token}`};}
 export async function loadWorkspace(){

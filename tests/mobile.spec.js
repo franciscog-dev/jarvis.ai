@@ -191,7 +191,7 @@ test('landing works on mobile: pricing toggle, demonstration and signup CTA',asy
  await page.setViewportSize({width:1440,height:1000});await page.goto('http://127.0.0.1:5173');await page.screenshot({path:'test-results/landing-desktop.png',fullPage:true});
 });
 
-test('first login opens onboarding, saves preferences and skips it on subsequent login',async({page})=>{
+test('conversational onboarding creates a percentage plan and does not repeat after login',async({page})=>{
  const user={id:'00000000-0000-4000-8000-000000000099',aud:'authenticated',email:'onboard@example.invalid',email_confirmed_at:new Date().toISOString(),app_metadata:{},user_metadata:{},created_at:new Date().toISOString()};
  const token=[{alg:'HS256'},{sub:user.id,exp:Math.floor(Date.now()/1000)+3600},'test'].map(x=>Buffer.from(JSON.stringify(x)).toString('base64url')).join('.');
  const session={access_token:token,refresh_token:'test',token_type:'bearer',expires_in:3600,user};
@@ -199,17 +199,29 @@ test('first login opens onboarding, saves preferences and skips it on subsequent
  await page.route('https://slpsmklvdvibbtqbedxm.supabase.co/**',async route=>{
   const path=new URL(route.request().url()).pathname;let body={};
   if(path.endsWith('/token'))body=session;else if(path.endsWith('/user'))body=user;else if(path.endsWith('/open_personal_workspace'))body=[{revision:calls,payload}];
-  else if(path.endsWith('/complete_onboarding')){const args=route.request().postDataJSON();calls++;payload.settings.onboarding={version:1,name:args.display_name,goal:args.primary_goal};payload.opening=args.opening_cents||0;body=null;}
+  else if(path.endsWith('/complete_financial_onboarding')){const args=route.request().postDataJSON();calls++;payload.settings.onboarding={version:1,name:args.display_name,goal:args.primary_goal};payload.settings.financialPlan=args.financial_plan;payload.opening=args.opening_cents||0;body=null;}
   await route.fulfill({contentType:'application/json',body:JSON.stringify(body)});
  });
  await page.setViewportSize({width:390,height:844});await page.goto('http://127.0.0.1:5173/app');await page.locator('[name=email]').fill(user.email);await page.locator('[name=password]').fill('test-password');await page.locator('#authForm button[type=submit]').click();
- await expect(page.locator('.onboarding')).toBeVisible();await page.locator('[name=name]').fill('Gabriel');await page.locator('[name=goal][value=forecast]').check();await page.locator('#onboardForm button[type=submit]').click();
- await page.locator('[name=opening]').fill('1.250,50');await page.locator('#onboardForm button[type=submit]').click();
- await page.locator('[name=theme][value=light]').check();await page.screenshot({path:'test-results/onboarding-mobile.png',fullPage:true});
- await page.locator('#onboardForm button[type=submit]').click();await expect(page.locator('.balance .amount')).toHaveText('R$ 1.250,50');expect(calls).toBe(1);
- await page.reload();await expect(page.locator('.balance .amount')).toHaveText('R$ 1.250,50');await expect(page.locator('.onboarding')).toHaveCount(0);expect(calls).toBe(1);
+ const next=()=>page.locator('#onboardForm button[type=submit]').click();
+ await expect(page.locator('.conversation-onboarding')).toBeVisible();await page.locator('[name=name]').fill('Gabriel');await page.locator('[name=goal][value=forecast]').check();await next();
+ await page.locator('[name=incomeKind][value=mixed]').check();await page.locator('[name=income]').fill('3.000');await page.locator('[name=timing]').fill('Dia 5 e diárias');await next();
+ await page.locator('#addFixed').click();await page.locator('[name=title0]').fill('Aluguel');await page.locator('[name=amount0]').fill('900');await page.locator('[name=day0]').fill('10');await next();
+ await page.locator('[name=variable]').fill('600');await page.locator('[name=annual]').fill('1200');await next();
+ await page.locator('[name=debtMonthly]').fill('200');await page.locator('[name=overdue][value=no]').check();await next();
+ await page.locator('[name=reserve]').fill('500');await page.locator('[name=opening]').fill('1.250,50');await page.locator('[name=theme][value=light]').check();await next();
+ await expect(page.locator('[name=pct_needs]')).toHaveValue('60');await expect(page.locator('[name=pct_wants]')).toHaveValue('20');
+ await page.locator('[name=pct_future]').fill('25');await next();await expect(page.locator('#onboardError')).toContainText('100%');expect(calls).toBe(0);
+ await page.locator('[name=pct_future]').fill('20');
+ expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+ await page.screenshot({path:'test-results/onboarding-plan-mobile.png',fullPage:true});await next();
+ await expect(page.locator('.balance .amount')).toHaveText('R$ 1.250,50');expect(calls).toBe(1);expect(payload.transactions).toHaveLength(0);
+ await page.reload();await expect(page.locator('.conversation-onboarding')).toHaveCount(0);
+ await page.locator('aside [data-view=settings]').click();await page.locator('#mobilePlanning').click();await expect(page.locator('.personal-plan')).toContainText('R$ 3.000,00');
+ await page.screenshot({path:'test-results/planning-mobile.png',fullPage:true});
+ await page.setViewportSize({width:1440,height:1000});await page.screenshot({path:'test-results/planning-desktop.png',fullPage:true});
+ await page.locator('#editFinancialPlan').click();await expect(page.locator('[name=name]')).toHaveValue('Gabriel');await page.locator('#cancelOnboarding').click();await expect(page.locator('.personal-plan')).toBeVisible();expect(calls).toBe(1);
 });
-
 
 test('credits display daily balance and require confirmation before borrowing tomorrow',async({page})=>{
  await page.setViewportSize({width:390,height:844});await cloudLogin(page);
