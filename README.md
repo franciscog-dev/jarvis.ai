@@ -1,56 +1,110 @@
 # Jarvis.ai
 
-Aplicativo web pessoal para controle financeiro, contas a pagar, dívidas, projeções mensais, lembretes e operações por chat com IA.
+> Assistente financeiro pessoal para organizar o mês, entender o saldo e transformar conversas em ações práticas.
 
-## Recursos
+[![Validate Jarvis](https://github.com/franciscog-dev/jarvis.ai/actions/workflows/check.yml/badge.svg)](https://github.com/franciscog-dev/jarvis.ai/actions/workflows/check.yml)
 
-- landing page responsiva com demonstração e comparação mensal/anual;
-- cadastro por e-mail, onboarding em conversa guiada e teste Plus por sete dias sem cartão;
-- planejamento por porcentagens da renda, adaptado às despesas e editável;
-- receitas e despesas, inclusive lançamentos anteriores;
-- recorrências mensais e compras parceladas;
-- controle de dívidas por responsável e urgência;
-- gráficos de fluxo e saldo projetado;
-- previsão da Diária Shake;
-- temas claro e escuro;
-- conta Supabase, dados na nuvem e sessão persistente opcional;
-- créditos diários da IA, antecipação e compra de extras em teste;
-- assistente Jarvis para consultar e alterar dados por linguagem natural.
+O Jarvis reúne controle financeiro, planejamento guiado e um assistente de IA em uma experiência web pensada primeiro para celular. A proposta é manter o uso rápido: registrar, consultar e decidir sem transformar sua vida financeira em uma planilha interminável.
 
-## Estrutura
+## O que já existe
 
-- `public/`: interface do navegador;
-- `server/`: Worker que serve o aplicativo e chama a OpenAI;
-- `scripts/build.mjs`: gera o artefato em `dist/`;
-- `.openai/hosting.json`: configuração do OpenAI Sites.
+- Cadastro, login, recuperação de senha e dados individuais no Supabase.
+- Onboarding em formato de conversa para entender renda, despesas fixas, objetivos e saldo inicial.
+- Receitas, despesas, lançamentos retroativos, recorrências e compras parceladas.
+- Contas a pagar, dívidas por responsável e urgência, lembretes e extrato.
+- Gráficos de receitas x despesas e saldo projetado do mês.
+- Planejamento por porcentagens, adaptado à renda e aos compromissos informados.
+- Chat do Jarvis para consultas e ações financeiras em linguagem natural.
+- Temas claro e escuro; estilos Jarvis, Glass e Material.
+- Interface responsiva com menu retrátil no computador e gaveta de navegação no celular.
 
-Leia também [Arquitetura](docs/ARCHITECTURE.md) e [Guia de manutenção](docs/MAINTENANCE.md).
+## Planos e créditos de IA
 
-## Desenvolvimento
+| Plano | Mensal | Anual | Créditos diários |
+| --- | ---: | ---: | ---: |
+| Essencial | R$ 14,90 | R$ 149,00 | — |
+| Plus | R$ 29,90 | R$ 299,00 | 2 |
+| Pro | R$ 49,90 | R$ 499,00 | 5 |
+
+O teste gratuito oferece os recursos do Plus por 7 dias, sem cartão e sem renovação automática. Uma conversa que executa ações consome 1 crédito; uma consulta consome 0,5. Também há antecipação da cota de amanhã e pacotes extras de R$ 1 por crédito.
+
+## Status da cobrança
+
+| Recurso | Estado atual |
+| --- | --- |
+| Produtos e preços da Stripe | Configurados em modo de teste |
+| Pacotes extras de 1, 5 e 10 créditos | Payment Links de teste configurados |
+| Webhook de créditos no Supabase | Ativo e assinado |
+| Compra real | Ainda não habilitada |
+| Assinaturas mensais/anuais | Bloqueadas até validação completa |
+| Customer Portal | Ainda precisa ser configurado |
+
+A contratação recorrente permanece desativada de propósito. Antes de habilitá-la, é necessário validar checkout, webhook de assinaturas, portal do cliente, cancelamento, expiração e o endereço público do endpoint. Nenhum pagamento real deve ser processado nesta fase.
+
+## Arquitetura
+
+```text
+Navegador
+  ├─ Interface e sessão → public/
+  ├─ Autenticação e dados → Supabase Auth + PostgreSQL
+  ├─ Créditos extras → Payment Links + Edge Function do Supabase
+  └─ Chat do Jarvis → Worker com OpenAI e ações validadas
+```
+
+Valores financeiros são armazenados em centavos. A IA não escreve diretamente no banco: ela propõe ações estruturadas, o aplicativo valida permissões e dados, e o Supabase registra a alteração.
+
+## Estrutura do projeto
+
+| Caminho | Responsabilidade |
+| --- | --- |
+| `public/` | Interface, gráficos, onboarding, chat e navegação |
+| `server/` | Worker, IA, checkout e portal de cobrança |
+| `supabase/migrations/` | Modelo de dados, RLS, créditos e auditoria |
+| `supabase/functions/` | Webhook assinado dos créditos extras |
+| `tests/` | Regras financeiras, integração e interface mobile |
+| `docs/` | Arquitetura, manutenção, onboarding e lançamento |
+
+## Rodando localmente
 
 ```bash
+npm install
 npm run check
 ```
 
-O servidor espera `OPENAI_API_KEY` e, opcionalmente, `OPENAI_MODEL` no ambiente de execução. Nunca coloque uma chave real no repositório. Arquivos `.env` estão ignorados pelo Git.
+Para a interface local:
 
-## Armazenamento e contas na beta
+```bash
+python3 scripts/preview.py
+```
 
-Cadastro, login e recuperação usam Supabase Auth. A conta salva seu espaço pessoal
-na nuvem com controle de revisão. O PIN foi removido do acesso. Dados antigos
-podem ser recuperados explicitamente com o PIN antigo, apenas para importação. Estilos Jarvis, Glass e Material em Ajustes → Aparência.
+Abra `http://127.0.0.1:5173`. O teste de interface usa um ambiente isolado do Supabase; ele não envia e-mails nem cobra pagamentos.
 
-Leia [o estado da migração](docs/SUPABASE-MIGRATION.md) para configurar os e-mails,
-entender a persistência de compatibilidade e os limites antes do lançamento público.
-O executor da IA já roda no servidor. Compartilhamento familiar, migração completa para as tabelas normalizadas e publicação Pages continuam pendentes.
+## Variáveis de servidor
 
-## Planos e lançamento
+Nunca inclua credenciais em commits, no frontend ou em arquivos públicos.
 
-A landing está em `/`; login, cadastro e painel estão em `/app`.
-O onboarding aparece uma única vez por conta e preserva os dados existentes.
-Os extras usam Payment Links e webhook Supabase em modo de teste. Assinaturas e
-portal continuam desativados até configurar as credenciais e validar o fluxo completo.
-Veja [Lançamento e cobrança](docs/LAUNCH-AND-BILLING.md) para preços propostos,
-franquias, variáveis necessárias e limitações desta beta privada.
+| Variável | Uso |
+| --- | --- |
+| `OPENAI_API_KEY` | Respostas do Jarvis |
+| `OPENAI_MODEL` | Modelo opcional da IA |
+| `STRIPE_SECRET_KEY` | Checkout e portal da Stripe |
+| `STRIPE_WEBHOOK_SECRET` | Validação de eventos de assinatura |
+| `SUPABASE_SERVICE_ROLE_KEY` | Operações seguras do servidor |
+| `STRIPE_PRICE_*` | IDs autorizados dos preços Stripe |
+| `BILLING_ENABLED` | Só deve ser `true` após a validação completa |
 
-Veja [Planejamento e conversa inicial](docs/FINANCIAL-ONBOARDING.md) para as perguntas, fontes e regras de cálculo.
+## Documentação
+
+- [Arquitetura](docs/ARCHITECTURE.md)
+- [Guia de manutenção](docs/MAINTENANCE.md)
+- [Planejamento e conversa inicial](docs/FINANCIAL-ONBOARDING.md)
+- [Supabase e persistência](docs/SUPABASE-MIGRATION.md)
+- [Lançamento e cobrança](docs/LAUNCH-AND-BILLING.md)
+
+## Próximos passos antes do lançamento pago
+
+1. Configurar o Customer Portal da Stripe.
+2. Disponibilizar o webhook de assinatura em endereço público e validar seus eventos.
+3. Executar uma compra completa em modo de teste, inclusive cancelamento e reembolso.
+4. Definir identidade comercial, suporte, termos e política de privacidade adequados ao produto.
+5. Avaliar obrigações fiscais e Stripe Tax antes de abrir cobranças reais.
