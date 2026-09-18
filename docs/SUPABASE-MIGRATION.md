@@ -48,7 +48,7 @@ continua separado. Uma conta nova começa vazia e sem Diária Shake ativa.
 associado a um household. O banco confere autoria, participação e revisão em cada
 salvamento. Revisões antigas são recusadas, sem sobrescrever a outra edição.
 Não há salvamento offline nem atualização em tempo real: recarregar ou usar
-Ajustes → Sua conta → Atualizar dados busca a versão atual.
+Perfil → Sua conta → Atualizar dados busca a versão atual.
 
 **Os lançamentos da beta ainda não são gravados nas tabelas normalizadas abaixo.**
 Essa ponte permite testar todas as telas existentes sem uma conversão destrutiva.

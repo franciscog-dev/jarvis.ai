@@ -30,3 +30,16 @@ Execute `npm run check`. Ele testa cálculos e instruções da IA, refaz o build
 Créditos: SQL em supabase/migrations; interface em public/credits.js.
 Se editar server/credit-webhook.js, mantenha a cópia da Edge Function idêntica.
 Navegador neste ambiente: `node scripts/test-browser.mjs`.
+
+
+## Navegação, perfil e som
+
+- `public/navigation.js`: ordem dos destinos, menu recolhível no desktop e gaveta no celular. O estado de recolhimento é uma preferência local; não guarda dados financeiros.
+- `public/workspace-navigation.css`: layout responsivo da navegação e cartões de assinatura.
+- `public/billing.js`: apresentação dos planos em Perfil; preços continuam centralizados em `plans.js`. A disponibilidade é determinada pelo servidor, nunca pela interface.
+- `public/sounds.js`: toques curtos sintetizados após cliques reais. Ajustes permite silenciar neste dispositivo. Não usa microfone nem reprodução em segundo plano.
+- Limites por categoria ficam em uma seção opcional no Planejamento. Limites antigos são preservados.
+- A configuração pessoal Diária Shake não aparece mais nos Ajustes. Dados antigos continuam preservados por compatibilidade.
+- Saída da conta exige confirmação, tanto pelo cabeçalho quanto pelo Perfil.
+
+Validação desta atualização: regras financeiras, persistência com conflito, planejamento, gaveta mobile, preferências de som, preços anuais e cancelamento da saída. Os testes de interface usam uma API isolada; não realizam pagamentos nem enviam e-mails.

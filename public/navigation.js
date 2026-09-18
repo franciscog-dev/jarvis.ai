@@ -1,0 +1,18 @@
+import {icon} from './icons.js';
+const items=[['overview','Início'],['bills','Contas'],['budgets','Planejamento'],['transactions','Extrato'],['debts','Dívidas'],['settings','Ajustes'],['profile','Perfil']];
+const button=([key,label],view)=>`<button data-view="${key}" title="${label}" aria-label="${label}" ${key===view?'aria-current="page"':''} class="${key===view?'active':''}"><span>${key==='profile'?'<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="12" cy="8" r="4"/><path d="M4 22v-3a8 8 0 0 1 16 0v3"/></svg>':icon(key)}</span><span class="nav-text">${label}</span></button>`;
+export function navigationMarkup(view){return `<aside id="workspaceMenu"><div class="brand"><span class="brandmark">J</span><span class="brand-name">Jarvis</span></div><button id="collapseMenu" class="collapse-menu" aria-label="Recolher menu">‹</button><div class="navlabel">SEU ESPAÇO FINANCEIRO</div><nav aria-label="Menu principal">${items.map(i=>button(i,view)).join('')}</nav><div class="sidebottom"><small>Salvo na sua conta</small></div></aside><button class="menu-backdrop" id="menuBackdrop" aria-label="Fechar menu" hidden></button><nav class="mobile-dock" aria-label="Acesso rápido">${items.slice(0,4).map(i=>button(i,view)).join('')}<button id="moreMenu" aria-label="Abrir menu" aria-expanded="false"><span>☰</span><span>Menu</span></button></nav>`;}
+export function bindNavigation(onNavigate){
+ const root=document.documentElement,aside=document.querySelector('#workspaceMenu'),backdrop=document.querySelector('#menuBackdrop');
+ root.classList.toggle('menu-collapsed',localStorage.getItem('jarvis-menu-collapsed')==='true');root.classList.remove('menu-open');
+ let opener;
+ const open=()=>{opener=document.activeElement;root.classList.add('menu-open');backdrop.hidden=false;aside.inert=false;document.querySelector('main').inert=true;document.querySelector('.mobile-dock').inert=true;document.querySelectorAll('#moreMenu,#menuToggle').forEach(b=>b.setAttribute('aria-expanded','true'));aside.querySelector('nav button').focus();};
+ const close=()=>{root.classList.remove('menu-open');backdrop.hidden=true;document.querySelector('main').inert=false;document.querySelector('.mobile-dock').inert=false;aside.inert=matchMedia('(max-width:760px)').matches;document.querySelectorAll('#moreMenu,#menuToggle').forEach(b=>b.setAttribute('aria-expanded','false'));opener?.focus();};
+ aside.inert=matchMedia('(max-width:760px)').matches;
+ document.querySelectorAll('[data-view]').forEach(b=>b.onclick=()=>{close();onNavigate(b.dataset.view);});
+ document.querySelectorAll('#moreMenu,#menuToggle').forEach(b=>b.onclick=open);backdrop.onclick=close;
+ const toggle=document.querySelector('#collapseMenu');toggle.onclick=()=>{if(matchMedia('(max-width:760px)').matches){close();return;}const collapsed=root.classList.toggle('menu-collapsed');localStorage.setItem('jarvis-menu-collapsed',collapsed);toggle.setAttribute('aria-label',collapsed?'Expandir menu':'Recolher menu');};
+ toggle.setAttribute('aria-label',root.classList.contains('menu-collapsed')?'Expandir menu':'Recolher menu');
+ aside.onkeydown=e=>{if(!root.classList.contains('menu-open'))return;if(e.key==='Escape'){e.preventDefault();close();}if(e.key==='Tab'){const buttons=[...aside.querySelectorAll('button')],first=buttons[0],last=buttons.at(-1);if(e.shiftKey&&document.activeElement===first){e.preventDefault();last.focus();}else if(!e.shiftKey&&document.activeElement===last){e.preventDefault();first.focus();}}};
+ window.onresize=()=>{if(!aside.isConnected)return;if(!matchMedia('(max-width:760px)').matches){close();aside.inert=false;}else aside.inert=!root.classList.contains('menu-open');};
+}
