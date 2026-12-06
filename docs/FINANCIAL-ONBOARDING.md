@@ -4,7 +4,8 @@ Sete tópicos guiados: foco/escopo, renda líquida e frequência, contas fixas c
 categoria/vencimento/essencialidade, variáveis e despesas anuais, parcelas e
 atrasos, reserva/saldo inicial e revisão dos percentuais.
 
-O roteiro é determinístico e gratuito, sem nenhuma chamada a modelo de IA. As perguntas não pedem CPF, banco, credenciais ou detalhes
+O roteiro é determinístico e gratuito, não uma chamada ao modelo. O chat livre
+continua separado. As perguntas não pedem CPF, banco, credenciais ou detalhes
 familiares desnecessários. Campos vazios são desconhecidos, não zero. A renda
 variável usa a estimativa conservadora informada pela pessoa, sem inventar média.
 
@@ -26,9 +27,9 @@ As três porcentagens são editáveis, somam 100% e conservam centavos na aloca�
 
 `financial-plan.js`: regras puras. `onboarding.js`: conversa. `planning.js`:
 resumo e acompanhamento aproximado por categoria. `settings.financialPlan`:
-perfil guardado no workspace local, junto com `settings.onboarding`.
-O onboarding é feito uma só vez por navegador — depois, o perfil fica
-em Planejamento → Montar/Revisar com Jarvis.
+perfil no documento Supabase da conta. `complete_financial_onboarding` compõe
+RPCs existentes como SECURITY INVOKER e grava perfil/onboarding em uma transação.
+Revision CAS evita sobrescrever edição concorrente. O onboarding é feito uma só vez por conta.
 
 Contas informadas são estimativas, não transações: não alteram saldos, parcelas,
 recorrências ou limites antigos. Não somar estimativa + lançamento como gasto.
