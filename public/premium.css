@@ -1,0 +1,171 @@
+/* Jarvis Premium — visual em vidro, acento dourado único e microinterações.
+   Camada aditiva: não muda lógica, ids ou classes do JS. Funciona com os
+   três estilos (Jarvis, Glass, Material) e nos temas claro e escuro. */
+
+/* ---- Fundo ambiente: brilhos suaves de azul e dourado ---- */
+body {
+  background:
+    radial-gradient(ellipse 60% 40% at 85% -5%, color-mix(in srgb, var(--blue) 12%, transparent), transparent 70%),
+    radial-gradient(ellipse 45% 35% at -5% 30%, color-mix(in srgb, var(--gold) 9%, transparent), transparent 70%),
+    var(--bg);
+  background-attachment: fixed;
+}
+
+/* ---- Cartões em vidro ---- */
+.card,
+.debt-card,
+.lockcard,
+.onboard-shell,
+.consultant-message,
+.conversation-answer {
+  background: color-mix(in srgb, var(--surface) 82%, transparent);
+  backdrop-filter: blur(14px) saturate(1.15);
+  -webkit-backdrop-filter: blur(14px) saturate(1.15);
+  border: 1px solid color-mix(in srgb, var(--border) 65%, transparent);
+  border-radius: 22px;
+  box-shadow: var(--shadow), inset 0 1px 0 color-mix(in srgb, #ffffff 9%, transparent);
+}
+[data-design="material"] .card,
+[data-design="material"] .debt-card { border-radius: 28px; }
+
+/* ---- Saldo em destaque: número herói ---- */
+.overview .balance {
+  background:
+    radial-gradient(ellipse 90% 90% at 100% 0%, color-mix(in srgb, var(--blue) 28%, transparent), transparent 60%),
+    radial-gradient(ellipse 70% 80% at 0% 100%, color-mix(in srgb, var(--gold) 16%, transparent), transparent 60%),
+    linear-gradient(125deg, #183954, #10273f);
+  border: 1px solid color-mix(in srgb, var(--gold) 38%, #40536a);
+  box-shadow: 0 18px 45px #06132633, inset 0 1px 0 #dcbd8088;
+}
+[data-theme="light"] .overview .balance {
+  background:
+    radial-gradient(ellipse 90% 90% at 100% 0%, color-mix(in srgb, var(--blue) 16%, transparent), transparent 60%),
+    linear-gradient(125deg, #173a5c, #10273f);
+}
+.overview .balance .amount {
+  font-size: clamp(38px, 4vw, 54px);
+  letter-spacing: -1.8px;
+  text-shadow: 0 2px 24px #00000033;
+}
+.overview .balance .cardlabel { color: #d4e3f2; }
+.overview .balance .cardlabel::after {
+  content: "●";
+  margin-left: auto;
+  color: var(--gold);
+  font-size: 9px;
+  text-shadow: 0 0 12px var(--gold);
+}
+.overview .card { transition: transform .2s ease, box-shadow .2s ease, border-color .2s ease; }
+@media (hover: hover) and (pointer: fine) {
+  .overview .card:hover { transform: translateY(-2px); border-color: color-mix(in srgb, var(--gold) 35%, var(--border)); }
+}
+
+/* ---- Anel de progresso do orçamento do mês ---- */
+.budget-ring {
+  --p: 0;
+  width: 48px; height: 48px; border-radius: 50%; flex-shrink: 0;
+  margin-left: auto; display: grid; place-items: center;
+  background: conic-gradient(var(--gold) calc(var(--p) * 1%), var(--border) 0);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--gold) 25%, transparent);
+  animation: ring-in .7s cubic-bezier(.2, .8, .2, 1) both;
+}
+.budget-ring i {
+  width: 38px; height: 38px; border-radius: 50%;
+  background: var(--surface); display: grid; place-items: center;
+  font-style: normal; font-size: 10px; font-weight: 700; color: var(--gold);
+  font-variant-numeric: tabular-nums;
+}
+@keyframes ring-in { from { transform: scale(.7); opacity: 0; } }
+
+/* ---- Donut: entrada suave ---- */
+.donut { animation: donut-in .6s cubic-bezier(.2, .8, .2, 1) both; }
+@keyframes donut-in { from { transform: scale(.85); opacity: 0; } }
+
+/* ---- Navegação em pílula (desktop: sidebar vertical) ---- */
+#workspaceMenu nav { position: relative; }
+#workspaceMenu nav::after {
+  content: ""; position: absolute; left: 0; right: 0;
+  top: var(--pill-top, 0); height: var(--pill-height, 0);
+  border-radius: 999px;
+  background: linear-gradient(100deg, color-mix(in srgb, var(--gold) 18%, transparent), color-mix(in srgb, var(--blue) 10%, transparent));
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--gold) 30%, transparent), inset 3px 0 0 var(--gold);
+  transition: top .22s cubic-bezier(.2, .8, .2, 1), height .22s cubic-bezier(.2, .8, .2, 1);
+  z-index: 0; pointer-events: none;
+}
+#workspaceMenu nav button { position: relative; z-index: 1; border-radius: 999px; }
+#workspaceMenu nav button.active {
+  background: transparent !important; box-shadow: none !important;
+  color: #f0d398;
+}
+#workspaceMenu nav button.active span:first-child { color: var(--gold); }
+
+/* ---- Botões e controles em pílula ---- */
+.primary, .secondary, .theme-toggle { border-radius: 999px; }
+.primary {
+  background: linear-gradient(120deg, #efcf8c, #d6ae63);
+  box-shadow: 0 6px 20px color-mix(in srgb, var(--gold) 28%, transparent), inset 0 1px 0 #ffffff88;
+  transition: transform .18s ease, box-shadow .18s ease, filter .18s ease;
+}
+@media (hover: hover) and (pointer: fine) {
+  .primary:hover { transform: translateY(-2px); box-shadow: 0 10px 28px color-mix(in srgb, var(--gold) 38%, transparent), inset 0 1px 0 #ffffff88; }
+}
+input:not([type="checkbox"]):not([type="radio"]), select, textarea { border-radius: 14px; }
+.segmented { border-radius: 999px; padding: 4px; }
+.segmented button { border-radius: 999px; transition: background .2s ease, color .2s ease, box-shadow .2s ease; }
+.month { border-radius: 999px; }
+dialog { border-radius: 26px; }
+.jarvis-panel { border-radius: 24px; }
+.jarvis-tabs button { border-radius: 999px; }
+.mini { border-radius: 999px; }
+.badge { border-radius: 999px; }
+
+/* ---- Lista: entrada e toque mais vivos, sem exagero ---- */
+.listitem { border-radius: 14px; transition: background .2s ease, transform .2s ease; }
+@media (hover: hover) and (pointer: fine) {
+  .listitem:hover { transform: translateX(2px); }
+}
+.itemicon { border-radius: 14px; }
+
+/* ---- Toast: entrada com selo de confirmação ---- */
+#toast {
+  border-radius: 999px;
+  box-shadow: 0 12px 32px #00000055, inset 0 0 0 1px color-mix(in srgb, var(--gold) 35%, transparent);
+  animation: toast-in .25s cubic-bezier(.2, .8, .2, 1) both;
+}
+#toast::before { content: "✓ "; color: var(--gold); font-weight: 700; }
+@keyframes toast-in { from { opacity: 0; transform: translate(-50%, 10px); } }
+
+/* ---- Orbe do assistente: brilho dourado contido ---- */
+.jarvis-orb { transition: transform .2s ease, box-shadow .2s ease; }
+@media (hover: hover) and (pointer: fine) {
+  .jarvis-orb:hover { transform: translateY(-2px) scale(1.03); }
+}
+
+/* ---- Mobile: dock em pílula com indicador deslizante ---- */
+@media (max-width: 760px) {
+  .mobile-dock { position: relative; }
+  .mobile-dock::after {
+    content: ""; position: absolute; z-index: 0; pointer-events: none;
+    top: 8px; bottom: calc(8px + env(safe-area-inset-bottom));
+    left: var(--pill-left, 0); width: var(--pill-width, 0);
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--gold) 16%, transparent);
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--gold) 32%, transparent);
+    transition: left .22s cubic-bezier(.2, .8, .2, 1), width .22s cubic-bezier(.2, .8, .2, 1);
+  }
+  .mobile-dock button { position: relative; z-index: 1; border-radius: 999px; }
+  .mobile-dock button.active { background: transparent !important; color: var(--gold); }
+  .mobile-dock button.active span:first-child { color: var(--gold); }
+  aside nav button.active { box-shadow: none !important; }
+  .overview .balance .amount { font-size: clamp(34px, 9vw, 44px); }
+  .budget-ring { width: 42px; height: 42px; }
+  .budget-ring i { width: 33px; height: 33px; }
+}
+
+/* ---- Movimento respeitoso ---- */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; }
+}
+[data-effects="off"] .donut,
+[data-effects="off"] .budget-ring,
+[data-effects="off"] #toast { animation: none !important; }

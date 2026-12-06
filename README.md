@@ -44,6 +44,12 @@ A evolução prevista é:
 
 O código completo da versão com servidor (Supabase + worker de IA) está preservado na branch [`versao-com-servidor`](https://github.com/franciscog-dev/jarvis.ai/tree/versao-com-servidor), pronta para ser configurada — basta criar o projeto no Supabase, aplicar as migrations e preencher as chaves.
 
+## Visual premium
+
+O visual é dark premium em vidro: fundo escuro suave com brilhos de azul e dourado, cartões translúcidos com desfoque, cantos arredondados e botões em formato de pílula. Um acento só — o dourado — marca o saldo total, o botão principal e os alertas; receita é verde, despesa é vermelha e dívida é vinho, só nesses indicadores.
+
+No painel, o saldo aparece em número grande com contagem animada ao carregar, e o card de saídas mostra um anel de progresso do orçamento do mês (quando há limites definidos). A navegação tem uma pílula que desliza para a aba ativa, no computador e no celular. As microanimações duram 150–250 ms (check ao salvar, entrada do gráfico e dos cartões) e são desligadas quando o sistema pede redução de movimento. Os três estilos (Jarvis, Glass, Material) continuam funcionando em Ajustes.
+
 ## Stack
 
 - **Front-end:** HTML, CSS, JavaScript (módulos ES, sem framework)
