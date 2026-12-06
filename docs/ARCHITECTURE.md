@@ -1,35 +1,50 @@
-# Arquitetura do Jarvis
+# Arquitetura do Jarvis — versão local
 
 A interface usa módulos JavaScript. Valores financeiros são inteiros em centavos.
-Supabase Auth identifica a conta; o estado financeiro fica em `personal_workspaces`,
-um documento por usuário com RLS e controle de revisão. As tabelas normalizadas
-estão preparadas, mas o adaptador e o compartilhamento familiar continuam pendentes.
+Não há servidor, conta, login ou chave: o aplicativo funciona só no navegador.
 
 | Área | Arquivo |
 | --- | --- |
 | Navegação e formulários | public/app.js |
-| Conta e persistência Supabase | public/cloud.js |
-| Configuração do projeto Supabase | public/config.js |
-| Chat e lembretes | public/assistant.js |
+| Armazenamento local (IndexedDB + localStorage) | public/store.js |
+| Lembretes | public/assistant.js |
 | Regras puras de ações | public/actions.js |
-| Personalidade | server/prompt.js |
-| Executor autenticado da IA | server/worker.js |
-| Propostas cifradas e temporárias | server/approvals.js |
+| Validação do workspace | public/workspace-validation.js |
+| Plano financeiro | public/financial-plan.js |
+| Gráficos | public/month-chart.js |
 
-O servidor autentica o JWT, lê o contexto sob RLS e verifica um limite
-simples de uso (30 pedidos de IA por hora, por usuário). A OpenAI
-retorna ferramentas estruturadas. O executor valida o lote e salva estado e
-recibo na mesma transação. Repetir uma proposta já executada recupera o recibo.
-Não há cobrança, planos ou créditos: o limite existe só para controlar o
-custo da IA em uso pessoal.
+## Persistência
 
-O navegador guarda somente sessão/preferências. O módulo legacy-recovery lê o
-cofre antigo apenas sob pedido explícito; remove-o somente após importação salva.
-As chaves OpenAI e Supabase de serviço nunca vão ao frontend. A chave pública
-do Supabase fica em `public/config.js` — ela é feita para o front-end e o
-acesso aos dados é protegido por RLS; cada instalação usa o seu próprio projeto.
-O PIN não participa do acesso atual. Exportações atuais são JSON sem criptografia.
+`public/store.js` guarda um único workspace local, validado por
+`public/workspace-validation.js`:
 
-Leia SUPABASE-MIGRATION.md para limitações atuais. A migração
-`202612060001_personal_use.sql` removeu a cobrança e os créditos pagos do
-banco; as migrações anteriores são histórico e não devem ser reescritas.
+1. **IndexedDB** (banco `jarvis-local`, objeto `main`) — caminho principal.
+2. **localStorage** (chave `jarvis-local-workspace-v1`) — reserva quando o
+   IndexedDB não está disponível, e espelho do último salvamento.
+3. Sem nada salvo, o aplicativo começa com um workspace vazio e abre o
+   onboarding.
+
+Os dados não saem do aparelho. Não há sincronização entre aparelhos nem
+backup automático. O usuário exporta um backup em JSON (em Seus dados →
+Exportar backup) e importa o mesmo arquivo em outro aparelho.
+
+O botão “Carregar dados de exemplo” (`sampleWorkspace()` em `store.js`)
+preenche o aplicativo com valores fictícios do mês atual, marcados com
+`settings.sample = true`. Eles substituem os dados atuais e podem ser
+apagados em Seus dados → Apagar dados.
+
+## O que foi removido
+
+A versão com servidor usava Supabase (Auth, Postgres com RLS e RPCs),
+um worker com OpenAI e cobrança via Stripe. Tudo isso foi removido nesta
+versão local, junto com a pasta `supabase/`, o `server/`, a tela de
+login/cadastro/recuperação de senha e o chat de IA. O assistente de IA
+existia na versão com servidor; na versão local ele está desativado —
+conta/servidor é um próximo passo possível, não uma promessa. Os lembretes
+continuam funcionando, sem enviar nada para fora do navegador.
+
+As regras puras (`actions.js`, `workspace-validation.js`,
+`financial-plan.js`, `month-chart.js`) não dependiam do servidor e foram
+reaproveitadas sem mudança de comportamento. Exportações continuam sendo
+JSON sem criptografia: o arquivo de backup contém dados financeiros e deve
+ser guardado em local privado.

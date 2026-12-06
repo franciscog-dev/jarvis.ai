@@ -2,33 +2,31 @@
 
 ## Antes de alterar
 
-Execute `npm run check`. Ele testa cálculos e instruções da IA, refaz o build e valida a sintaxe dos arquivos principais.
+Execute `npm run check`. Ele roda os testes de regras financeiras e do
+armazenamento local e valida a sintaxe dos arquivos principais. Não há
+build com empacotador nem servidor nesta versão.
 
 ## Mudanças comuns
 
-- Personalidade ou método financeiro: edite `server/prompt.js` e ajuste `tests/prompt.test.mjs`.
-- Nova ação do chat: adicione a ferramenta em `server/worker.js` e a validação correspondente em `public/actions.js`.
 - Novo gráfico: mantenha os cálculos puros em `public/month-chart.js` e cubra-os em `tests/month-chart.test.mjs`.
-- Nova tela ou formulário: altere `public/app.js` sem misturar chamadas à OpenAI.
-- Nova variável secreta: configure-a apenas no ambiente de hospedagem e mantenha o nome documentado, nunca o valor.
+- Nova tela ou formulário: altere `public/app.js` sem misturar chamadas a serviços externos.
+- Nova regra de ação: adicione a validação em `public/actions.js` e cubra-a em `tests/assistant-actions.test.mjs`.
+- Mudança no formato dos dados: atualize `public/workspace-validation.js` e `public/store.js` (incluindo os dados de exemplo) e cubra-a em `tests/store.test.mjs`.
+- Nova preferência de aparência ou som: guarde-a localmente, no mesmo navegador, como as existentes.
 
 ## Convenções
 
 - Dinheiro sempre em centavos no estado financeiro.
 - Datas no formato `AAAA-MM-DD`.
 - Toda resposta inserida no HTML deve passar por escape.
-- Toda ação da IA deve ser validada e executada no servidor.
-- Exclusões e substituições de dados precisam ser explícitas.
+- Exclusões e substituições de dados precisam ser explícitas (confirmação antes de apagar).
+- Nada é enviado para fora do navegador: não há chamada de rede para dados financeiros.
 
 ## Checklist de publicação
 
 1. `npm run check`
 2. conferir `git diff --check`
-3. confirmar que `git status --ignored` mostra os arquivos `.env` como ignorados
-4. publicar o mesmo commit testado
-
-Navegador neste ambiente: `node scripts/test-browser.mjs`.
-
+3. publicar o mesmo commit testado
 
 ## Navegação, perfil e som
 
@@ -37,6 +35,6 @@ Navegador neste ambiente: `node scripts/test-browser.mjs`.
 - `public/sounds.js`: toques curtos sintetizados após cliques reais. Ajustes permite silenciar neste dispositivo. Não usa microfone nem reprodução em segundo plano.
 - Limites por categoria ficam em uma seção opcional no Planejamento. Limites antigos são preservados.
 - A configuração pessoal Diária Shake não aparece mais nos Ajustes. Dados antigos continuam preservados por compatibilidade.
-- Saída da conta exige confirmação, tanto pelo cabeçalho quanto pelo Perfil.
+- A tela “Seus dados” (Perfil) concentra exportar backup, importar backup, carregar dados de exemplo e apagar todos os dados — apagar exige confirmação.
 
-Validação desta atualização: regras financeiras, persistência com conflito, planejamento, gaveta mobile, preferências de som e cancelamento da saída. Os testes de interface usam uma API isolada; não enviam e-mails.
+Validação desta atualização: regras financeiras, persistência local, planejamento, gaveta mobile, preferências de som e os fluxos de exemplo/importar/apagar. Os testes de interface usam o aplicativo local, sem conta e sem servidor.

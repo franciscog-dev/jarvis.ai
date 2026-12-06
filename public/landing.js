@@ -1,11 +1,10 @@
-if(/access_token=|error=|error_code=/.test(location.hash))location.replace('/app'+location.hash);
-const examples={installment:'Jarvis identifica o valor total, a quantidade de parcelas e a primeira data. Depois de salvar, confirma os lançamentos e mostra quando a compra termina.',reminder:'Informe o que lembrar e quando. O Jarvis cria o lembrete para aparecer enquanto você usa o aplicativo.',income:'Uma receita de R$ 60 é registrada como recebida. O saldo confirmado é atualizado depois do salvamento.'};
+const examples={installment:'Informe o valor total e a quantidade de parcelas. O Jarvis divide o valor, cria os lançamentos e mostra quando a compra termina.',reminder:'Informe o que lembrar e quando. O lembrete aparece enquanto você usa o aplicativo.',income:'Uma receita de R$ 60 é registrada como recebida. O saldo confirmado é atualizado depois do salvamento.'};
 document.querySelectorAll('[data-demo]').forEach(b=>b.onclick=()=>{document.querySelector('#demoAnswer').textContent=examples[b.dataset.demo];document.querySelectorAll('[data-demo]').forEach(x=>x.classList.toggle('selected',x===b));});
 
 const preference=matchMedia('(prefers-reduced-motion: reduce)');
 let paused=preference.matches,timer=null,exampleIndex=0,heroVisible=true;
 const examplesAnimated=[
- ['Recebi R$ 60 do trabalho hoje. Pode lançar?','Receita de R$ 60 registrada como recebida. Um pouco menos de trabalho para você.'],
+ ['Gastei R$ 45 no mercado.','Despesa registrada: Mercado, R$ 45,00. O saldo do mês já está atualizado.'],
  ['Comprei uma cadeira de R$ 600 em 3 vezes.','Três parcelas de R$ 200 organizadas. Você já consegue ver o impacto nos próximos meses.'],
  ['Me lembre da internet amanhã às 9h.','Lembrete salvo para amanhã, às 9h. Quando você estiver no app, eu aviso.']
 ];
