@@ -11,3 +11,23 @@
 @keyframes aurora-drift{to{transform:translate(-80px,70px) scale(1.15)}}@keyframes orbit-turn{to{transform:rotate(360deg)}}@keyframes product-hover{0%,100%{transform:perspective(1000px) rotateY(-8deg) rotateX(3deg) translateY(0)}50%{transform:perspective(1000px) rotateY(-5deg) rotateX(1deg) translateY(-10px)}}@keyframes chat-hover{0%,100%{transform:translateY(0)}50%{transform:translateY(7px)}}@keyframes hero-enter{from{opacity:0;transform:translateY(18px)}to{opacity:1;transform:none}}@keyframes chart-draw{to{stroke-dashoffset:0}}@keyframes reactor-breathe{50%{box-shadow:0 0 50px #37bfff55,inset 0 0 38px #37bfff44}}@keyframes bar-grow{from{transform:scaleY(.15)}to{transform:scaleY(1)}}@keyframes typing-dot{to{opacity:.3;transform:translateY(-3px)}}
 @media(max-width:760px){.ambient-field{height:1450px}.ambient-field>i{width:300px;height:300px;filter:blur(65px)}.motion-toggle span{display:none}.nav-actions{gap:14px}.hero-scene .product{animation:none}.hero-scene{padding-top:45px}.chat-answer{min-height:78px}}
 @media(prefers-reduced-motion:reduce){.motion-on .reveal{opacity:1;transform:none}.hero-chart .chart-stroke{stroke-dashoffset:0}.reading-progress{display:none}}
+
+/* Jarvis Premium — mesmo visual do painel: vidro, pílula, acento dourado. */
+.button,.outline-button,.prompt-chips button{border-radius:999px}
+.button{background:linear-gradient(105deg,#f0d392,#d5ad63);box-shadow:0 8px 28px #e1bd7733,0 3px 0 #6f58302b,inset 0 1px 0 #ffffff88}
+.product{
+  background:linear-gradient(135deg,#162c46d9,#0e1e30d9);
+  backdrop-filter:blur(16px) saturate(1.15);-webkit-backdrop-filter:blur(16px) saturate(1.15);
+  border:1px solid #6e9ab757;border-radius:24px;
+  box-shadow:0 30px 90px #0006,inset 0 1px 0 #ffffff14;
+}
+.bento article{
+  background:linear-gradient(125deg,#15283ed9,#0e1b2cd9);
+  backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);
+  border:1px solid #44617c88;border-radius:22px;
+}
+.preview-balance strong{font-size:clamp(36px,3.4vw,46px);letter-spacing:-1.6px;text-shadow:0 2px 24px #00000044}
+.preview-balance strong small{color:var(--gold)}
+.final-cta{border-radius:28px;border:1px solid #79613b77;background:radial-gradient(ellipse at 50% 0,#66513333,transparent 70%),#0f1e30}
+.chat-answer,.chat-user{border-radius:16px}
+.feature-icon{border-radius:12px}
