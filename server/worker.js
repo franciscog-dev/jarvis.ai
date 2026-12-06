@@ -1,4 +1,4 @@
-import {billing} from './billing.js';
+import {SUPABASE_URL, SUPABASE_KEY} from '../public/config.js';
 import {executeAction} from '../public/actions.js';
 import {validateWorkspace} from '../public/workspace-validation.js';
 import {signPlan,verifyPlan} from './approvals.js';
@@ -29,8 +29,10 @@ function outputText(response){
   return (response.output||[]).flatMap(item=>item.content||[]).filter(x=>x.type==='output_text').map(x=>x.text).join('\n').trim();
 }
 
-const dbUrl='https://slpsmklvdvibbtqbedxm.supabase.co';
-const publicKey='sb_publishable_IAZEALct2itx9tvNvunYwQ_nbm62L6p';
+// URL e chave publica do Supabase vem de public/config.js (valores do seu
+// projeto). O worker prefere variaveis de ambiente quando existirem.
+// A chave publica nao e um segredo; a service_role key nunca entra aqui.
+let dbUrl=SUPABASE_URL, publicKey=SUPABASE_KEY;
 async function authenticate(request){
   const authorization=request.headers.get('authorization');
   if(!authorization?.startsWith('Bearer '))return null;
@@ -58,22 +60,21 @@ async function chat(request,env,auth){
   const instructions=buildJarvisInstructions(context);
   const input=[{role:'developer',content:instructions},...history.slice(0,-1),{role:'user',content:message}];
   const id=crypto.randomUUID(),requestSecret=crypto.randomUUID()+crypto.randomUUID();
-  const reserved=await rpc(auth,'reserve_ai_credit',{request_id:id,request_secret:requestSecret});
-  if(!reserved)return json({error:'Seus créditos acabaram ou o plano não está ativo. Confira Créditos da IA para antecipar amanhã ou comprar extras.'},429);
+  // Uso pessoal, sem cobranca: so um limite simples de 30 pedidos por hora,
+  // para evitar abuso e controlar o custo da IA. Nao ha creditos nem compra.
+  const allowed=await rpc(auth,'consume_ai_request');
+  if(!allowed)return json({error:'Muitas mensagens em pouco tempo. Aguarde alguns minutos antes de tentar novamente.'},429);
   try{
     const upstream=await fetch('https://api.openai.com/v1/responses',{method:'POST',headers:{authorization:`Bearer ${env.OPENAI_API_KEY}`,'content-type':'application/json'},body:JSON.stringify({model:env.OPENAI_MODEL||'gpt-5.4-mini',input,tools:TOOLS,tool_choice:'auto',parallel_tool_calls:true,max_output_tokens:1000,store:false})});
     const response=await upstream.json().catch(()=>({}));
-    if(!upstream.ok)throw Error('O serviço de IA não conseguiu responder. Nenhum crédito foi consumido.');
+    if(!upstream.ok)throw Error('O serviço de IA não conseguiu responder. Nenhuma alteração foi salva.');
     const actions=(response.output||[]).filter(item=>item.type==='function_call').map(item=>({name:item.name,arguments:JSON.parse(item.arguments||'{}')}));
-    if(actions.length>20)throw Error('Divida este pedido em partes menores. Nenhum crédito foi consumido.');
-    const costUnits=actions.length?2:1;
-    if(costUnits>reserved)throw Error('Esta conversa precisa de 1 crédito. Você ainda pode fazer uma consulta por 0,5 crédito ou adicionar créditos.');
-    const plan={id,userId:auth.user.id,revision:workspace.revision,expires:Date.now()+9*60000,actions,text:outputText(response),requestSecret,costUnits};
-    if(!actions.length&&!plan.text)throw Error('A IA não retornou uma resposta. Nenhum crédito foi consumido.');
-    return json({text:'',actions,creditsCost:costUnits/2,requiresConfirmation:requiresConfirmation(actions),approval:await signPlan(plan,env.OPENAI_API_KEY)});
+    if(actions.length>20)throw Error('Divida este pedido em partes menores. Nenhuma alteração foi salva.');
+    const plan={id,userId:auth.user.id,revision:workspace.revision,expires:Date.now()+9*60000,actions,text:outputText(response),requestSecret};
+    if(!actions.length&&!plan.text)throw Error('A IA não retornou uma resposta. Nenhuma alteração foi salva.');
+    return json({text:'',actions,requiresConfirmation:requiresConfirmation(actions),approval:await signPlan(plan,env.OPENAI_API_KEY)});
   }catch(error){
-    await rpc(auth,'release_ai_credit',{request_id:id,request_secret:requestSecret}).catch(()=>{});
-    return json({error:error.message||'A IA está indisponível. Nenhum crédito foi consumido.'},503);
+    return json({error:error.message||'A IA está indisponível. Nenhuma alteração foi salva.'},503);
   }
 }
 
@@ -82,37 +83,38 @@ async function execute(request,env,auth){
   let body,plan;
   try{const raw=await request.text();if(raw.length>150000)return json({error:'Pedido muito grande.'},413);body=JSON.parse(raw);plan=await verifyPlan(body.approval,auth.user.id,env.OPENAI_API_KEY)}catch{return json({error:'Plano inválido ou expirado. Envie o pedido novamente.'},400)}
   if(new URL(request.url).pathname!=='/api/cancel'&&requiresConfirmation(plan.actions)&&body.confirmed!==true)return json({error:'Confirme este plano antes de executar.'},409);
-  const release=()=>rpc(auth,'release_ai_credit',{request_id:plan.id,request_secret:plan.requestSecret});
-  if(new URL(request.url).pathname==='/api/cancel'){await release();return json({canceled:true});}
+  if(new URL(request.url).pathname==='/api/cancel'){return json({canceled:true});}
   try{
   const receipt=await rpc(auth,'get_ai_receipt',{operation_id:plan.id});
   if(receipt)return json(receipt);
   const [workspace]=await rpc(auth,'open_personal_workspace');
-  if(workspace.revision!==plan.revision){await release();return json({error:'Seus dados mudaram. Atualize e envie o pedido novamente.'},409);}
+  if(workspace.revision!==plan.revision){return json({error:'Seus dados mudaram. Atualize e envie o pedido novamente.'},409);}
   const next=structuredClone(workspace.payload),results=[];
   for(const action of plan.actions){
     const result=executeAction(next,action,{addMonths});
-    if(!result.ok){await release();return json({error:'Nenhuma alteração foi salva: '+result.error},422);}
+    if(!result.ok){return json({error:'Nenhuma alteração foi salva: '+result.error},422);}
     results.push({name:action.name,title:action.arguments?.title||''});
   }
   validateWorkspace(next);
   const reply=results.length?'Concluído. '+results.map(r=>r.title?`“${r.title}”: alteração salva.`:'Alteração salva.').join(' '):plan.text||'Preciso de mais detalhes para ajudar.';
   next.chat.push({id:crypto.randomUUID(),role:'assistant',text:reply,at:new Date().toISOString()});next.chat=next.chat.slice(-80);
-  const result=await rpc(auth,'commit_metered_ai_operation',{operation_id:plan.id,request_secret:plan.requestSecret,cost_units:plan.costUnits,expected_revision:plan.revision,next_payload:next,operation_result:{text:reply,completed:true}});
+  // Sem medicao/cobranca: salva a operacao e o recibo numa so transacao.
+  const result=await rpc(auth,'commit_ai_operation',{operation_id:plan.id,expected_revision:plan.revision,next_payload:next,operation_result:{text:reply,completed:true}});
   return json(result);
-  }catch(error){await release().catch(()=>{});throw error;}
+  }catch(error){throw error;}
 }
 
 function serve(pathname){
   const clean=pathname==='/'?'/landing.html':['/app','/app/'].includes(pathname)?'/index.html':pathname;
   const asset=ASSETS[clean]||(!pathname.includes('.')?ASSETS['/index.html']:null);
   if(!asset)return new Response('Não encontrado',{status:404});
-  return new Response(Uint8Array.from(atob(asset.body),c=>c.charCodeAt(0)),{headers:{'content-type':asset.type,'cache-control':clean==='/index.html'?'no-cache':'no-cache','x-content-type-options':'nosniff','content-security-policy':"default-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; connect-src 'self' https://slpsmklvdvibbtqbedxm.supabase.co; script-src 'self'; base-uri 'none'"}});
+  return new Response(Uint8Array.from(atob(asset.body),c=>c.charCodeAt(0)),{headers:{'content-type':asset.type,'cache-control':clean==='/index.html'?'no-cache':'no-cache','x-content-type-options':'nosniff','content-security-policy':`default-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; connect-src 'self' ${new URL(dbUrl).origin}; script-src 'self'; base-uri 'none'`}});
 }
 
 export default {async fetch(request,env){
   const url=new URL(request.url);
-  if(url.pathname.startsWith('/api/billing/'))return billing(request,env);
+  if(env.SUPABASE_URL)dbUrl=env.SUPABASE_URL;
+  if(env.SUPABASE_PUBLISHABLE_KEY)publicKey=env.SUPABASE_PUBLISHABLE_KEY;
   if(['/api/chat','/api/execute','/api/cancel'].includes(url.pathname)){
     if(request.method!=='POST')return json({error:'Método não permitido.'},405);
     try{

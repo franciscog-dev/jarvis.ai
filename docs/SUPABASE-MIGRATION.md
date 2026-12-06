@@ -5,8 +5,7 @@ sessão podem permanecer no dispositivo. O cofre antigo só aparece como recuper
 opcional, apenas para conta vazia, com download prévio disponível; é removido após
 salvamento bem-sucedido. Exportações atuais são JSON, sem novo PIN.
 
-Créditos e extras: consulte LAUNCH-AND-BILLING.md. A proposta da IA agora é cifrada
-e válida por nove minutos; reservas expiram em dez. A cobrança ocorre no commit.
+A proposta da IA agora é cifrada e válida por nove minutos. O uso da IA tem só um limite simples de 30 pedidos por hora, por usuário; não há cobrança.
 
 **As seções abaixo são histórico de implementação; descrições antigas de PIN,
 execução local e franquias mensais não representam mais o aplicativo atual.**
@@ -61,19 +60,17 @@ e só permite uma conta vazia. O original não é removido. O backup da nuvem ta
 é cifrado no navegador com um PIN escolhido na exportação. Nunca envia o PIN.
 
 `/api/chat` agora verifica o token com Supabase Auth antes de usar OpenAI. As ações
-ainda são validadas/executadas pelo cliente e persistidas pelo RPC. Um executor de
-ferramentas no servidor, limites de consumo e idempotência de comandos completos
-continuam necessários antes de abrir um serviço comercial. O site permanece privado.
+ainda são validadas/executadas pelo cliente e persistidas pelo RPC. O executor de ferramentas roda no servidor, com limite simples de uso e idempotência de comandos. O projeto é pessoal e não é aberto para outros usuários como serviço.
 No modo exclusivamente local, o chat pede login; os controles financeiros continuam.
 
 ## Configuração externa necessária para testar os e-mails
 
 O conector disponível não expõe atualização da configuração de Auth/SMTP.
 Não foi possível verificar a entrega real de e-mails nem alterar os callbacks.
-No dashboard de `slpsmklvdvibbtqbedxm`, configurar:
+No dashboard do seu projeto Supabase, configurar:
 
 - Authentication → URL Configuration → Site URL e Redirect URLs:
-  `https://mes-claro-pessoal.franciscogabr-contat.chatgpt.site/`.
+  a URL do seu aplicativo (por exemplo, `https://seu-dominio/` ou `http://localhost:5173`).
 - Manter confirmação de e-mail e cadastro por e-mail/senha habilitados.
 - Configurar SMTP antes de liberar outros usuários. O remetente padrão do Supabase
   tem limites e pode restringir destinatários aos membros da organização.
@@ -206,11 +203,11 @@ reset em produção. A configuração TOML é local e não muda a conta hospedad
 
 ## Hospedagem: correção da recomendação inicial
 
-O código permanece no repositório privado `franciscog-dev/jarvis.ai`. Não foi
-criado um workflow Pages: a documentação do GitHub restringe Pages para SaaS
-comercial e desaconselha fluxos que enviam senhas. Isso é incompatível com a
-direção comercial e autenticada do Jarvis; a recomendação inicial de Pages
-precisa ser substituída antes da publicação multiusuário.
+O código está no repositório público `franciscog-dev/jarvis.ai`, como projeto
+pessoal. Não foi criado um workflow Pages: a documentação do GitHub desaconselha
+fluxos que enviam senhas em Pages. O Jarvis é autenticado (e-mail e senha), por
+isso a hospedagem definitiva precisa ser um host com backend próprio, e não
+uma página estática.
 
 O frontend será independente do host. A versão privada atual do Sites permanece
 disponível durante a migração. Escolher a hospedagem definitiva com o usuário,
@@ -226,8 +223,8 @@ Referências oficiais:
 
 ## Atualização de 14/09/2026
 
-Projeto Supabase criado na organização franciscog, região sa-east-1, plano cotado
-em US$ 0/mês: `slpsmklvdvibbtqbedxm`. As quatro migrações foram aplicadas.
+Projeto Supabase criado para uso pessoal (região sa-east-1). As migrações
+foram aplicadas no projeto configurado em `public/config.js`.
 O teste transacional no banco hospedado confirmou que outro usuário não lê nem
 insere dados no espaço alheio. Os usuários e registros de teste foram revertidos.
 

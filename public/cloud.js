@@ -1,7 +1,7 @@
 import {validateWorkspace} from './workspace-validation.js';
 import {createClient} from './vendor/supabase.js';
-export const SUPABASE_URL='https://slpsmklvdvibbtqbedxm.supabase.co';
-export const SUPABASE_KEY='sb_publishable_IAZEALct2itx9tvNvunYwQ_nbm62L6p';
+import {SUPABASE_URL, SUPABASE_KEY} from './config.js';
+export {SUPABASE_URL, SUPABASE_KEY};
 const STORAGE_KEY='jarvis-auth-v1';
 const storage={
   getItem:key=>localStorage.getItem(key)||sessionStorage.getItem(key),
@@ -29,7 +29,7 @@ export async function saveWorkspace(payload){
   const userId=account?.id, revision=workspace?.revision;
   if(!userId||!Number.isInteger(revision))throw Error('Entre novamente para salvar.');
   const {data,error}=await supabase.rpc('save_personal_workspace',{expected_revision:revision,next_payload:payload});
-  if(error){if(error.code==='42501')throw Error('Seu acesso de edição não está ativo. Confira o plano em Ajustes. Seus dados continuam disponíveis para consulta e backup.');if(error.code==='40001')throw Error('Há uma versão mais recente em outra aba ou dispositivo. Recarregue a página antes de editar.');throw Error('Não foi possível salvar na nuvem. Verifique a conexão e tente novamente.');}
+  if(error){if(error.code==='42501')throw Error('Seu acesso de edição não está ativo. Seus dados continuam disponíveis para consulta e backup.');if(error.code==='40001')throw Error('Há uma versão mais recente em outra aba ou dispositivo. Recarregue a página antes de editar.');throw Error('Não foi possível salvar na nuvem. Verifique a conexão e tente novamente.');}
   if(account?.id!==userId)throw Error('A sessão foi encerrada.');
   workspace={...workspace,payload:structuredClone(payload),revision:data};
 }

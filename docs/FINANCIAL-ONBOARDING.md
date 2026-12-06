@@ -29,7 +29,7 @@ As três porcentagens são editáveis, somam 100% e conservam centavos na aloca�
 resumo e acompanhamento aproximado por categoria. `settings.financialPlan`:
 perfil no documento Supabase da conta. `complete_financial_onboarding` compõe
 RPCs existentes como SECURITY INVOKER e grava perfil/onboarding em uma transação.
-Revision CAS evita sobrescrever edição concorrente. O trial nunca é renovado.
+Revision CAS evita sobrescrever edição concorrente. O onboarding é feito uma só vez por conta.
 
 Contas informadas são estimativas, não transações: não alteram saldos, parcelas,
 recorrências ou limites antigos. Não somar estimativa + lançamento como gasto.
@@ -38,5 +38,5 @@ O acompanhamento por categoria classifica Assinaturas/Lazer como estilo de vida;
 Outros fica explicitamente sem classificação. Essa aproximação é explicada na UI.
 
 Usuários existentes acessam Planejamento → Montar/Revisar com Jarvis; não são
-forçados a repetir o onboarding nem recebem um novo trial. A conversa só é salva
+forçados a repetir o onboarding. A conversa só é salva
 na confirmação final; respostas em andamento permanecem em memória da página.
