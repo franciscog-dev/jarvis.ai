@@ -33,6 +33,17 @@ O assistente de IA existia na versão com servidor: ele precisava de servidor, c
 
 Valores financeiros são guardados em centavos, para evitar erro de arredondamento.
 
+## História e próximos passos
+
+A ideia inicial do Jarvis era outra: ser um SaaS de controle financeiro, com planos e assinaturas, conta na nuvem e chat com IA. **Esta versão aqui é a versão local, feita para testes e visualização** — abra e use, sem configurar nada.
+
+A evolução prevista é:
+
+- **Supabase** — conta e login, sincronização entre celular e computador e backup dos dados na nuvem, com cada usuário acessando só os próprios dados (RLS).
+- **Chat com IA** — registrar gastos e dívidas conversando, com a IA propondo ações em linguagem natural e o servidor validando tudo antes de salvar (ela nunca escreve direto no banco).
+
+O código completo da versão com servidor (Supabase + worker de IA) está preservado na branch [`versao-com-servidor`](https://github.com/franciscog-dev/jarvis.ai/tree/versao-com-servidor), pronta para ser configurada — basta criar o projeto no Supabase, aplicar as migrations e preencher as chaves.
+
 ## Stack
 
 - **Front-end:** HTML, CSS, JavaScript (módulos ES, sem framework)
